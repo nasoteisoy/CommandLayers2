@@ -36,22 +36,48 @@
 
   function objSelect(n) {
     const ds = CL.dispSpec(n);
-    const types = (CL.TYPES[n.level] || []).slice();
-    if (ds.type && !types.includes(ds.type)) types.push(ds.type);
-    return '<select data-lact="type" data-nid="' + n.id + '" aria-label="Objective">' + types.map(t =>
-      '<option value="' + t + '"' + (t === ds.type ? ' selected' : '') + '>' + esc(typeName(t)) + '</option>'
-    ).join('') + '</select>';
+    return '<button class="pickbtn" data-lact="obj" data-nid="' + n.id + '" aria-label="Objective">' + esc(typeName(ds.type)) + '</button>';
   }
   function tgtSelect(n) {
     const ds = CL.dispSpec(n);
-    const cur = ds.target ? CL.tName(ds.target) : '';
-    const here = CL.nodePos(n);
-    const feats = CL.FEATS.slice().sort((a, b) => Math.hypot(a.x - (here.x || 0), a.y - (here.y || 0)) - Math.hypot(b.x - (here.x || 0), b.y - (here.y || 0)));
-    const opts = ['<option value="__map">Map Pick</option>'].concat(feats.map(f =>
-      '<option value="' + f.id + '"' + (cur === f.name ? ' selected' : '') + '>' + esc(f.name) + '</option>'
-    ));
-    if (cur && !feats.some(f => f.name === cur)) opts.push('<option selected>' + esc(cur) + '</option>');
-    return '<select data-lact="target" data-nid="' + n.id + '" aria-label="Target">' + opts.join('') + '</select>';
+    const cur = ds.target ? CL.tName(ds.target) : 'Set target';
+    return '<button class="pickbtn tgtbtn" data-lact="target" data-nid="' + n.id + '" aria-label="Target">' + esc(cur) + '</button>';
+  }
+  function patternKey(level, type) {
+    if (level === 'pl' && type === 'seize') return 'assault';
+    return type;
+  }
+  function patternPreview(level, type) {
+    const doc = CL.DOC;
+    const block = doc && doc[level] && doc[level][patternKey(level, type)];
+    const v = block && block.variants && block.variants[0];
+    if (!v || !v.roles || !v.roles.length) return 'No sub-unit pattern';
+    const sub = level === 'bn' ? 'Coy' : level === 'coy' ? 'Pl' : 'Sec';
+    return v.roles.map((r, i) => (i + 1) + ' ' + sub + ' ' + typeName(r.type)).join(', ');
+  }
+  function openObjectivePicker(nid) {
+    const n = CL.S.nodes[nid];
+    if (!n) return;
+    const ds = CL.dispSpec(n);
+    const types = (CL.TYPES[n.level] || []).slice();
+    if (ds.type && !types.includes(ds.type)) types.push(ds.type);
+    const level = n.level === 'bn' || n.level === 'coy' || n.level === 'pl' ? n.level : 'bn';
+    const rows = types.map((t) => {
+      const href = 'editor.html#' + level + ':' + patternKey(level, t);
+      return '<div class="op-row' + (t === ds.type ? ' on' : '') + '">' +
+        '<button class="op-pick" data-opick="' + t + '" data-nid="' + nid + '"><b>' + esc(typeName(t)) + '</b><small>' + esc(patternPreview(level, t)) + '</small></button>' +
+        '<a class="op-edit" href="' + href + '">Edit</a></div>';
+    }).join('');
+    CL.openOv('<div class="op-head"><b>' + esc(unitName(n)) + '</b><button data-opclose="1">Close</button></div><div class="op-list">' + rows + '</div>', 'objpick');
+    const box = $('ovBox');
+    box.onclick = (e) => {
+      const close = e.target.closest('[data-opclose]');
+      if (close) { CL.closeOv(); return; }
+      const pick = e.target.closest('[data-opick]');
+      if (!pick) return;
+      CL.closeOv();
+      applyEdit(pick.dataset.nid, { type: pick.dataset.opick });
+    };
   }
   function row(n, extraBtn) {
     const hp = hpOf(n);
@@ -111,6 +137,16 @@
     const nid = el.dataset.nid;
     const n = CL.S.nodes[nid];
     if (!n) return;
+    if (el.dataset.lact === 'obj') { openObjectivePicker(nid); return; }
+    if (el.dataset.lact === 'target') {
+      CL.S.sel = nid;
+      CL.S.pickMode = true;
+      UI.sheetBeforePick = CL.S.sheet;
+      CL.S.sheet = 'min';
+      CL.fitCam();
+      CL.renderAll();
+      return;
+    }
     if (el.dataset.lact === 'toggle') {
       CL.S.sel = nid;
       if (n.level === 'coy') { if (UI.openCoy.has(nid)) UI.openCoy.delete(nid); else UI.openCoy.add(nid); }
@@ -141,7 +177,22 @@
     }
   }, true);
 
+  function drawPickRings(cx, w2s) {
+    if (!CL.S.pickMode) return;
+    cx.save();
+    for (const f of CL.FEATS) {
+      if (f.start) continue;
+      const [x, y] = w2s(f.x, f.y);
+      cx.strokeStyle = 'rgba(232, 211, 138, .95)';
+      cx.lineWidth = 2;
+      cx.beginPath();
+      cx.arc(x, y, Math.max(12, (f.r || 40) * (CL.cam.z || 1) * 0.55), 0, Math.PI * 2);
+      cx.stroke();
+    }
+    cx.restore();
+  }
   function drawArrows(cx, w2s) {
+    drawPickRings(cx, w2s);
     if (CL.S.phase !== 'plan') return;
     cx.save();
     for (const B of bns()) {
@@ -179,13 +230,45 @@
     syncSpeed();
   };
   $('bResetTop').onclick = () => { CL.restart(CL.S.seed); };
-  $('pickCancel').onclick = () => { CL.S.pickMode = false; CL.renderAll(); };
+  $('pickCancel').onclick = () => {
+    CL.S.pickMode = false;
+    if (UI.sheetBeforePick) CL.S.sheet = UI.sheetBeforePick;
+    CL.renderAll();
+  };
+  const cvEl = document.getElementById('cv');
+  cvEl.addEventListener('pointerup', (e) => {
+    if (!CL.S.pickMode || !CL.S.sel || !CL.S.nodes[CL.S.sel]) return;
+    if (UI.pickMoved) { UI.pickMoved = false; return; }
+    e.stopPropagation();
+    e.preventDefault();
+    const rect = cvEl.getBoundingClientRect();
+    const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+    const w = CL.s2w ? CL.s2w(sx, sy) : null;
+    if (!w) return;
+    const wx = w[0], wy = w[1];
+    let best = null, bd = 1e9;
+    for (const f of CL.FEATS) {
+      const d = Math.hypot(f.x - wx, f.y - wy);
+      if (d < bd) { bd = d; best = f; }
+    }
+    const snapR = 220;
+    const target = best && bd <= snapR ? { x: best.x, y: best.y } : { x: wx, y: wy };
+    const nid = CL.S.sel;
+    CL.S.pickMode = false;
+    if (UI.sheetBeforePick) CL.S.sheet = UI.sheetBeforePick;
+    applyEdit(nid, { target });
+  }, true);
+  cvEl.addEventListener('pointerdown', (e) => { UI.pickX = e.clientX; UI.pickY = e.clientY; UI.pickMoved = false; }, true);
+  cvEl.addEventListener('pointermove', (e) => {
+    if (UI.pickX == null) return;
+    if (Math.hypot(e.clientX - UI.pickX, e.clientY - UI.pickY) > 12) UI.pickMoved = true;
+  }, true);
 
   function syncPick() {
     const b = $('pickBanner');
     if (!b) return;
     if (CL.S.pickMode && CL.S.sel && CL.S.nodes[CL.S.sel]) {
-      $('pickText').textContent = 'Tap the map to set the target for ' + unitName(CL.S.nodes[CL.S.sel]);
+      $('pickText').textContent = 'Tap map to set target for ' + unitName(CL.S.nodes[CL.S.sel]);
       b.hidden = false;
     } else b.hidden = true;
   }

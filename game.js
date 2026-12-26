@@ -2486,7 +2486,7 @@ function draw(now) {
   // clock
   const t = S.time, cl = (S.mirror ? '⚖ ' : '') + (S.phase === 'plan' ? 'PLANNING' : `H+${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`);
   txt(cl + (S.phase === 'battle' && S.paused ? '  ⏸' : ''), cam.ox + 10, cam.oy + 16, 13, '#fff', 'left', 'rgba(0,0,0,0.55)');
-  if (S.pickMode) txt('Tap the map to set the target', cam.ox + cam.vw / 2, cam.oy + 72, 13, '#111', 'center', '#ffe14a');
+  /* pick prompt is the slim HTML bar */
   if (S.dragOn) txt(S.sel ? '✋ Drag on: move the yellow handles' : '✋ Drag on: select a unit first', cam.ox + 10, cam.oy + 40, 12, '#111', 'left', '#ffe14a');
 }
 

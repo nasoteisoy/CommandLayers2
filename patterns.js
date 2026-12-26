@@ -8,13 +8,20 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   const LEVELS = [['bn', 'Battalion'], ['coy', 'Company'], ['pl', 'Platoon']];
-  const OBJS = [['seize', 'Seize'], ['clear', 'Clear'], ['hold', 'Hold'], ['recon', 'Recon'], ['withdraw', 'Withdraw']];
+  const OBJS = [['seize', 'Seize'], ['clear', 'Clear'], ['hold', 'Hold'], ['screen', 'Screen'], ['recon', 'Recon'], ['withdraw', 'Withdraw'], ['regroup', 'Regroup']];
   const POS = [['front', 'Front'], ['flank', 'Flank'], ['support', 'Support'], ['reserve', 'Reserve']];
   const SUB = { bn: 'Company', coy: 'Platoon', pl: 'Section' };
   const ORD = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
   const TYPE_L = { seize: 'Seize', clear: 'Clear', hold: 'Hold', screen: 'Screen', recon: 'Recon', withdraw: 'Withdraw', regroup: 'Regroup', sbf: 'Support', reserve: 'Reserve', assault: 'Assault', cutoff: 'Cut-off', move: 'Move', suppress: 'Suppress', overwatch: 'Overwatch' };
 
   const st = { level: 'bn', obj: 'seize', vi: 0 };
+  (function readHash() {
+    const h = (location.hash || '').replace(/^#/, '');
+    const m = h.match(/^(bn|coy|pl)(?::([a-z]+))?$/);
+    if (!m) return;
+    st.level = m[1];
+    if (m[2]) st.obj = (m[1] === 'pl' && m[2] === 'assault') ? 'seize' : m[2];
+  })();
 
   function keyFor(level, obj) {
     if (level === 'pl' && obj === 'seize') return 'assault';
