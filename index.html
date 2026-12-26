@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Command Layers 2">
 <meta name="description" content="Command Layers 2: easy-to-read WW2 battalion command game with simple objective editing and online multiplayer.">
-<title>Command Layers 2 · Simple & Online</title>
+<title>Command Layers 2</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -245,39 +245,106 @@ body.land #grab { display: none; }
 .grade { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
 .grade b { font-size: 32px; width: 50px; height: 50px; border-radius: 10px; display: grid; place-items: center; background: #15803d; color: #fff; }
 .aar { text-align: left; background: rgba(0,0,0,.28); border-radius: 10px; padding: 8px 10px; margin: 8px 0; max-height: 36vh; overflow-y: auto; font-size: 13px; }
+
+/* Lean tactical pass */
+:root { --bg:#14170f; --panel:#1b2016; --card:#22281c; --line:#3e4732; --txt:#e6e8dc; --dim:#9aa38c; }
+body { font: 13px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+button, a.btn-link { border-radius: 6px; border-width: 1px; min-height: 34px; font-weight: 650; }
+#top { background: #1a1f15; border-bottom: 1px solid var(--line); gap: 6px; }
+#top button { min-height: 34px; font-size: 13px; padding: 0 10px; }
+#bPlay { background: #2f4a28; border-color: #6f8f55; }
+#spd { max-width: 140px; }
+#sheet { background: #1a1f15; border-top: 1px solid var(--line); border-radius: 10px 10px 0 0; box-shadow: none; }
+#tabs button { min-height: 32px; font-size: 13px; border-radius: 6px; }
+.map-fab { min-height: 32px; font-size: 12px; border-radius: 6px; background: rgba(22,26,18,.92); }
+#bFit { top: calc(52px + var(--safeT)); }
+#bDrag { top: calc(90px + var(--safeT)); }
+.bn-card { border-width: 1px; border-radius: 8px; padding: 8px; margin-bottom: 6px; background: #20261a; box-shadow: none; }
+.bn-card.sel { border-color: #6ea0e0; box-shadow: none; background: #1c2833; }
+.bn-badge { width: 28px; height: 28px; border-radius: 4px; font-size: 11px; background: #2c4d78; }
+.bn-title b { font-size: 14px; }
+.bn-title small { font-size: 11px; }
+.plan-sum { margin: 6px 0 4px; padding: 0; background: none; border: 0; font-size: 12px; color: #d5d8cc; }
+.plan-sum .obj-line { color: #e8d7a2; font-weight: 700; margin: 0; }
+.stat-row { gap: 10px; margin: 4px 0 2px; }
+.stat-box { background: none; border: 0; padding: 0; cursor: default; }
+.stat-top { font-size: 11px; margin-bottom: 2px; }
+.bar-track { height: 5px; }
+.ctl { display: grid; grid-template-columns: 68px 1fr; gap: 4px 8px; align-items: start; margin-top: 6px; }
+.ctl .k { font-size: 11px; color: var(--dim); padding-top: 8px; font-weight: 700; letter-spacing: .02em; }
+.ch { font-size: 12px; min-height: 30px; padding: 0 8px; border-radius: 5px; border-width: 1px; background: #2a3122; }
+.ch.on { background: #2c4d78; border-color: #7eabe0; }
+.style-seg { display: flex; gap: 4px; }
+.style-seg button { min-height: 30px; font-size: 12px; border-radius: 5px; }
+.coy-mini { border-radius: 5px; padding: 5px 7px; }
+.mode-bar { margin: 0 0 6px; }
+.seg-pill { border-radius: 6px; }
+.seg-pill button { min-height: 28px; border-radius: 4px; }
+#ovBox { border-radius: 8px; background: #1c2117; }
+.ov-sec { border-radius: 6px; }
+#pickBanner { border-radius: 6px; background: #c9a227; font-size: 13px; }
+#onlineBar { border-radius: 6px; }
+
+
+/* Lean command panel */
+#tabs[hidden] { display: none !important; }
+#bSpeed { min-width: 42px; font-variant-numeric: tabular-nums; }
+#bPatterns { min-height: 34px; font-size: 13px; white-space: nowrap; }
+#strip { display: flex; align-items: center; gap: 8px; padding: 4px 10px 6px; font-size: 12px; color: var(--dim); border-bottom: 1px solid rgba(255,255,255,.06); }
+#strip .stxt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#strip button { min-height: 26px; font-size: 12px; padding: 0 8px; }
+.chain { display: flex; flex-direction: column; gap: 2px; }
+.urow { display: grid; grid-template-columns: minmax(72px, 1.1fr) minmax(78px, .9fr) minmax(84px, 1fr) 46px; gap: 4px; align-items: center; padding: 3px 4px; border-left: 3px solid transparent; border-radius: 4px; }
+.urow.sel { background: rgba(70, 110, 160, .28); border-left-color: #7eabe0; }
+.urow.lv-coy { margin-left: 10px; }
+.urow.lv-pl { margin-left: 22px; }
+.urow .nm { display: flex; align-items: center; gap: 4px; min-width: 0; background: none; border: 0; padding: 0; justify-content: flex-start; font-weight: 700; font-size: 12px; min-height: 30px; color: var(--txt); }
+.urow .nm span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.urow select { width: 100%; min-height: 30px; border-radius: 4px; border: 1px solid var(--line); background: #151910; color: var(--txt); font: inherit; font-size: 12px; padding: 0 4px; }
+.hp { height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; }
+.hp i { display: block; height: 100%; background: #4c9a57; }
+.hp.mid i { background: #c9a227; }
+.hp.low i { background: #c4503f; }
+.chain-h { display: grid; grid-template-columns: minmax(72px, 1.1fr) minmax(78px, .9fr) minmax(84px, 1fr) 46px; gap: 4px; padding: 2px 4px 4px; font-size: 10px; letter-spacing: .04em; text-transform: uppercase; color: var(--dim); }
+@media (max-width: 440px) {
+  #top { gap: 4px; }
+  #top button, #bPatterns { font-size: 12px; padding: 0 7px; min-height: 32px; }
+}
+
 </style>
 </head>
 <body>
 <canvas id="cv"></canvas>
 
 <div id="top">
-  <button id="bPlay" class="wide" aria-label="Play or pause">▶ Play</button>
-  <button id="bStep" aria-label="Step one tick">⏭ Step</button>
-  <input id="spd" type="range" min="0" max="100" value="73" aria-label="Speed">
-  <span id="spdL">4×</span>
-  <button id="bOnlineTop" aria-label="Online games">🌐 Online</button>
-  <button id="bHelpTop" aria-label="Help guide">❓ Help</button>
-  <button id="bMenu" aria-label="Menu">☰ Menu</button>
+  <button id="bPlay" class="wide" aria-label="Play or pause">Play</button>
+  <button id="bStep" hidden aria-label="Step">Step</button>
+  <input id="spd" type="range" min="0" max="100" value="73" hidden aria-label="Speed">
+  <button id="bSpeed" aria-label="Speed">4x</button>
+  <span id="spdL" hidden>4x</span>
+  <a id="bPatterns" class="btn-link" href="editor.html#bn">Edit Patterns</a>
+  <button id="bOnlineTop" aria-label="Online games">Online</button>
+  <button id="bResetTop" aria-label="Reset battle">Reset</button>
+  <button id="bMenu" hidden aria-label="Menu">Menu</button>
 </div>
 
 <div id="onlineBar" hidden></div>
 <div id="pickBanner" hidden>
-  <span id="pickText">📍 Tap the map to set target</span>
-  <button id="pickCancel">✕ Cancel</button>
+  <span id="pickText">Tap the map to set the target</span>
+  <button id="pickCancel">Cancel</button>
 </div>
 
-<button id="bFit" class="map-fab" aria-label="Fit the whole map">⤢ Fit</button>
-<button id="bArrows" class="map-fab on" aria-pressed="true" aria-label="Show plan arrows">➔ Arrows</button>
-<button id="bDrag" class="map-fab" aria-pressed="false" aria-label="Drag map handles">✋ Drag</button>
-<button id="bMapInfo" class="map-fab" aria-label="Open info card">ⓘ Info</button>
+<button id="bFit" class="map-fab" aria-label="Fit the whole map">Fit</button>
+<button id="bDrag" hidden aria-pressed="false">Drag</button>
 
 <div id="sheet" data-s="half">
   <div id="grab" aria-label="Resize panel"></div>
-  <div id="tabs">
-    <button id="tab-orders" class="on">📋 Orders</button>
-    <button id="tab-feed">📻 Radio</button>
-    <button id="tab-reqs">❗ Requests<span id="badge" hidden></span></button>
+  <div id="tabs" hidden>
+    <button id="tab-orders" class="on">Orders</button>
+    <button id="tab-reqs">Requests<span id="badge" hidden></span></button>
+    <button id="tab-feed">Radio</button>
   </div>
+  <div id="strip"></div>
   <div id="pane">
     <div id="pOrders"></div>
     <div id="pFeed" hidden></div>

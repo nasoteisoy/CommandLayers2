@@ -99,13 +99,13 @@
       btnHtml = '<button id="obReady" class="green">✅ Ready (Turn ' + g.turn + ')</button>';
     } else if (g.phase === 'wait') {
       statusTxt = 'Turn ' + g.turn + ' locked! Waiting for other commander…';
-      btnHtml = '<button id="obCheck" class="gold">↻ Check</button>';
+      btnHtml = '<button id="obCheck" class="gold">Check</button>';
     } else {
       const rem = Math.max(0, Math.ceil((g.targetTime || 0) - CL.S.time));
       statusTxt = 'Playing Turn ' + g.turn + ' (' + rem + 's left in turn)';
       btnHtml = '';
     }
-    bar.innerHTML = '<div class="ob-info"><b>🌐 ' + esc(g.title) + '</b><small>' + esc(statusTxt) + '</small></div>' +
+    bar.innerHTML = '<div class="ob-info"><b>' + esc(g.title) + '</b><small>' + esc(statusTxt) + '</small></div>' +
       btnHtml + '<button id="obLobby">Lobby</button>';
     if ($('obReady')) $('obReady').onclick = submitTurnReady;
     if ($('obCheck')) $('obCheck').onclick = pollActiveGame;
@@ -368,15 +368,15 @@
     if (ST.fbError) {
       gamesHtml = '<div class="ic-box ic-warn">' + esc(ST.fbError) + '</div>';
     } else if (!ST.games.length) {
-      gamesHtml = '<div class="empty" style="padding:10px 4px">No open online games yet. Tap <b>＋ Create Online Game</b> to start one!</div>';
+      gamesHtml = '<div class="empty" style="padding:10px 4px">No open online games yet. Tap <b>Create Online Game</b> to start one!</div>';
     } else {
       gamesHtml = ST.games.map((g) => {
         const isMine = (g.host && g.host.id === ST.cid) || (g.guest && g.guest.id === ST.cid);
         const isFull = Boolean(g.guest) && !isMine;
-        const modePill = g.mode === 'coop' ? '<span class="pill pill-green">🤝 Co-op</span>' : '<span class="pill pill-blue">⚔ 1v1 Mirror</span>';
-        const lockPill = g.hasPw ? '<span class="pill pill-gold">🔒 Password</span>' : '';
+        const modePill = g.mode === 'coop' ? '<span class="pill pill-green">Co-op</span>' : '<span class="pill pill-blue">1v1 Mirror</span>';
+        const lockPill = g.hasPw ? '<span class="pill pill-gold">Password</span>' : '';
         const stTxt = isMine ? ('Your game · Turn ' + (g.turn || 1)) : (g.guest ? ('In progress · Turn ' + (g.turn || 1)) : 'Open · Waiting for Player 2');
-        const btnLbl = isMine ? '▶ Resume' : (isFull ? 'Full' : 'Join');
+        const btnLbl = isMine ? 'Resume' : (isFull ? 'Full' : 'Join');
         return '<div class="game-row">' +
           '<div class="gr-info"><b>' + esc(g.title) + '</b><small>' + modePill + lockPill + 'Host: ' + esc((g.host && g.host.name) || 'Commander') + ' · ' + esc(stTxt) + '</small></div>' +
           '<button class="' + (isMine ? 'green' : 'blue') + '" data-gjoin="' + esc(g.id) + '"' + (isFull ? ' disabled' : '') + '>' + btnLbl + '</button>' +
@@ -386,10 +386,10 @@
 
     const createForm = ST.showCreate ? (
       '<div class="ov-sec" style="border-color:var(--gold-hi)">' +
-        '<h4>＋ New Online Game (No Room Codes)</h4>' +
+        '<h4>New Online Game</h4>' +
         '<div class="field"><label>Game Name</label><input id="cgTitle" value="Normandy Sector" maxlength="36"></div>' +
         '<div class="field"><label>Your Commander Name</label><input id="cgName" value="' + esc(ST.name) + '" maxlength="24"></div>' +
-        '<div class="field"><label>Game Mode</label><select id="cgMode"><option value="1v1">⚔ Head-to-Head 1v1 Mirror (British vs German)</option><option value="coop">🤝 Co-op Brigade (2 Players vs AI)</option></select></div>' +
+        '<div class="field"><label>Game Mode</label><select id="cgMode"><option value="1v1">1v1 Mirror (British vs German)</option><option value="coop">Co-op Brigade (2 Players vs AI)</option></select></div>' +
         '<div class="field"><label>Turn Length (Simultaneous WEGO)</label><select id="cgLen"><option value="60">60 seconds per turn (Fast)</option><option value="90" selected>90 seconds per turn (Standard)</option><option value="120">120 seconds per turn (Deep)</option></select></div>' +
         '<div class="field"><label>Optional Password (leave blank for public)</label><input id="cgPw" type="password" placeholder="Optional"></div>' +
         '<div class="btn-grid"><button id="cgCancel">Cancel</button><button id="cgGo" class="green">Create & Start</button></div>' +
@@ -397,27 +397,27 @@
     ) : '';
 
     CL.openOv(
-      '<h2>🎖 Command Layers 2</h2>' +
+      '<h2>Command Layers 2</h2>' +
       '<p class="ov-sub">Simple, clear battalion command with easy objective editing and saveable online play.</p>' +
       '<div class="ov-sec">' +
-        '<h4>🎮 Single Play</h4>' +
+        '<h4>Single Play</h4>' +
         '<div class="btn-grid">' +
-          '<button id="spClassic" class="green">▶ Play Classic</button>' +
-          '<button id="spMirror" class="blue">⚖ Play Mirror AI</button>' +
+          '<button id="spClassic" class="green">Play Classic</button>' +
+          '<button id="spMirror" class="blue">Play Mirror</button>' +
         '</div>' +
-        (hasSave ? '<div style="margin-top:8px"><button id="spLoad" style="width:100%">💾 Load Saved Slot 1</button></div>' : '') +
+        (hasSave ? '<div style="margin-top:8px"><button id="spLoad" style="width:100%">Load Saved Game</button></div>' : '') +
       '</div>' +
       createForm +
       '<div class="ov-sec">' +
-        '<h4>🌐 Online Open Games <span style="flex:1"></span><button id="ogRefresh" style="min-height:30px;font-size:12px;padding:0 8px">↻ Refresh</button></h4>' +
+        '<h4>Online Open Games <span style="flex:1"></span><button id="ogRefresh" style="min-height:30px;font-size:12px;padding:0 8px">Refresh</button></h4>' +
         gamesHtml +
         '<div class="btn-stack" style="margin-top:9px">' +
-          (!ST.showCreate ? '<button id="ogNew" class="gold">＋ Create Online Game</button>' : '') +
-          '<button id="ogLocal">👥 Local Pass-and-Play (2 Players, Offline)</button>' +
+          (!ST.showCreate ? '<button id="ogNew" class="gold">Create Online Game</button>' : '') +
+          '<button id="ogLocal">Local Pass-and-Play</button>' +
         '</div>' +
       '</div>' +
       '<div class="btn-grid">' +
-        '<a class="btn-link" href="editor.html#bn">🛠 Objective Editor</a>' +
+        '<a class="btn-link" href="editor.html#bn">Edit Patterns</a>' +
         '<button id="stClose">Close</button>' +
       '</div>',
       'start-screen'

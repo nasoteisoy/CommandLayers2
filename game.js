@@ -2423,6 +2423,7 @@ function drawCoyBlob(C, now) {
   if (brk * 2 > live.length) txt('✖', sx + 15, sy - 2, 11, '#ff6a5a'); else if (pin * 2 > live.length) txt('⬇', sx + 15, sy - 2, 11, '#ffd34a');
 }
 function drawToasts(now) {
+  S.toasts.length = 0; return; // lean UI: notes stay in the status strip
   let k = 0;
   S.toasts = S.toasts.filter(t => now - t.t < 4500);
   const farOut = cam.z < FAR; // zoomed far out: only the important ones, so the whole front stays readable

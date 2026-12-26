@@ -120,18 +120,31 @@ h2 { font-size: 16px; margin: 12px 2px 6px; }
 .plain-box { background: rgba(245, 158, 11, .14); border: 1.5px solid #fbbf24; border-radius: 12px; padding: 9px 11px; margin: 8px 0; font-size: 13px; color: #fffbeb; line-height: 1.45; }
 .plain-box b { color: #fbbf24; display: block; margin-bottom: 3px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
 #bar button.play { background: #1d4ed8; border-color: #60a5fa; color: #fff; font-weight: 800; }
+
+body:not(.advanced) #tabs, body:not(.advanced) #main, body:not(.advanced) #presets { display: none !important; }
+#lean { padding: 12px; max-width: 760px; margin: 0 auto; }
+.pk { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; align-items: center; }
+.pk .lbl { font-size: 12px; color: #b7bca4; min-width: 72px; }
+.pk button, .slot select { min-height: 34px; }
+.slot { display: grid; grid-template-columns: 92px 1fr 1fr; gap: 6px; align-items: center; margin: 6px 0; }
+.slot select { width: 100%; border-radius: 4px; border: 1px solid #55603a; background: #151910; color: #eef0e2; font: inherit; padding: 0 6px; }
+.sum { font-size: 13px; color: #e6e8dc; margin: 8px 0 12px; }
+#advBtn { margin: 8px 12px; }
 </style>
 </head>
 <body>
 <div id="top">
-  <div class="tb"><a id="back" href="index.html">← Back to Game</a><h1>🛠 Objective Editor</h1><span id="st">Default</span></div>
+  <div class="tb"><a id="back" href="index.html">Back to Game</a><h1>Edit Patterns</h1><span id="st">Default</span></div>
   <div id="tabs"></div>
 </div>
-<div id="presets" class="presets"><span class="plbl">Quick Presets:</span><button data-preset="balanced">⚖ Balanced</button><button data-preset="fireFirst">🔥 Fire First</button><button data-preset="fastAttack">⚡ Fast Attack</button><button data-preset="toughDefense">🛡 Tough Defense</button></div>
+<div id="presets" class="presets"><span class="plbl">Presets</span><button data-preset="balanced">Balanced</button><button data-preset="fireFirst">Fire First</button><button data-preset="fastAttack">Fast Attack</button><button data-preset="toughDefense">Tough Defense</button></div>
+<div id="lean"></div>
 <main id="main"></main>
-<div id="bar"><button id="bReset" class="warn">↺ Reset</button><button id="bSave" class="go">💾 Save</button><button id="bSavePlay" class="play">🚀 Save & Play</button></div>
+<button id="advBtn" type="button">Advanced</button>
+<div id="bar"><button id="bReset" class="warn">Reset</button><button id="bSave" class="go">Save</button><button id="bSavePlay" class="play">Save & Play</button></div>
 <div id="ov" hidden><div id="ovBox"></div></div>
 <script src="doctrine.js"></script>
 <script src="editor.js"></script>
+<script src="patterns.js"></script>
 </body>
 </html>
