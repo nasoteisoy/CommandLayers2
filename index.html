@@ -324,6 +324,18 @@ button, a.btn-link { border-radius: 6px; border-width: 1px; min-height: 34px; fo
 #pickBanner { left: 8px; right: 8px; transform: none; width: auto; max-width: none; white-space: nowrap; font-size: 12px; padding: 4px 8px; border-width: 1px; }
 #pickBanner span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 #pickBanner button { min-height: 28px; font-size: 12px; }
+
+#bZoomIn, #bZoomOut { min-width: 36px; padding: 0; font-size: 18px; }
+#bZoomIn { top: calc(90px + var(--safeT)); }
+#bZoomOut { top: calc(128px + var(--safeT)); }
+
+#bFit, #bZoomIn, #bZoomOut { top: auto; bottom: calc(112px + var(--safeB)); z-index: 6; }
+#bFit { right: calc(96px + var(--safeR)); }
+#bZoomIn { right: calc(52px + var(--safeR)); }
+#bZoomOut { right: calc(8px + var(--safeR)); }
+body.land #bFit { right: calc(min(430px, 46vw) + 96px); }
+body.land #bZoomIn { right: calc(min(430px, 46vw) + 52px); }
+body.land #bZoomOut { right: calc(min(430px, 46vw) + 8px); }
 </style>
 </head>
 <body>
@@ -348,6 +360,8 @@ button, a.btn-link { border-radius: 6px; border-width: 1px; min-height: 34px; fo
 </div>
 
 <button id="bFit" class="map-fab" aria-label="Fit the whole map">Fit</button>
+<button id="bZoomIn" class="map-fab" aria-label="Zoom in">+</button>
+<button id="bZoomOut" class="map-fab" aria-label="Zoom out">-</button>
 <button id="bDrag" hidden aria-pressed="false">Drag</button>
 
 <div id="sheet" data-s="half">

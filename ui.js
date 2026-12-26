@@ -229,40 +229,36 @@
     CL.setSpeedV(CL.speedToV(SPEEDS[i]));
     syncSpeed();
   };
+  function zoomBy(f) {
+    const c = CL.cam;
+    const zmin = Math.min(c.vw / CL.WW, c.vh / CL.WH) * 0.9;
+    c.z = Math.max(zmin, Math.min(8, c.z * f));
+    c.fit = false;
+    CL.renderAll();
+  }
+  if ($('bZoomIn')) $('bZoomIn').onclick = () => zoomBy(1.35);
+  if ($('bZoomOut')) $('bZoomOut').onclick = () => zoomBy(1 / 1.35);
   $('bResetTop').onclick = () => { CL.restart(CL.S.seed); };
   $('pickCancel').onclick = () => {
     CL.S.pickMode = false;
     if (UI.sheetBeforePick) CL.S.sheet = UI.sheetBeforePick;
     CL.renderAll();
   };
-  const cvEl = document.getElementById('cv');
-  cvEl.addEventListener('pointerup', (e) => {
-    if (!CL.S.pickMode || !CL.S.sel || !CL.S.nodes[CL.S.sel]) return;
-    if (UI.pickMoved) { UI.pickMoved = false; return; }
-    e.stopPropagation();
-    e.preventDefault();
-    const rect = cvEl.getBoundingClientRect();
-    const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
-    const w = CL.s2w ? CL.s2w(sx, sy) : null;
-    if (!w) return;
-    const wx = w[0], wy = w[1];
+  // Target pick commits inside the map tap handler so pinch, wheel, and pan stay intact.
+  CL.pickTargetAt = (wx, wy) => {
+    if (!CL.S.pickMode || !CL.S.sel || !CL.S.nodes[CL.S.sel]) return false;
     let best = null, bd = 1e9;
     for (const f of CL.FEATS) {
       const d = Math.hypot(f.x - wx, f.y - wy);
       if (d < bd) { bd = d; best = f; }
     }
-    const snapR = 220;
-    const target = best && bd <= snapR ? { x: best.x, y: best.y } : { x: wx, y: wy };
+    const target = best && bd <= 220 ? { x: best.x, y: best.y } : { x: wx, y: wy };
     const nid = CL.S.sel;
     CL.S.pickMode = false;
     if (UI.sheetBeforePick) CL.S.sheet = UI.sheetBeforePick;
     applyEdit(nid, { target });
-  }, true);
-  cvEl.addEventListener('pointerdown', (e) => { UI.pickX = e.clientX; UI.pickY = e.clientY; UI.pickMoved = false; }, true);
-  cvEl.addEventListener('pointermove', (e) => {
-    if (UI.pickX == null) return;
-    if (Math.hypot(e.clientX - UI.pickX, e.clientY - UI.pickY) > 12) UI.pickMoved = true;
-  }, true);
+    return true;
+  };
 
   function syncPick() {
     const b = $('pickBanner');

@@ -2485,7 +2485,7 @@ function draw(now) {
   if (window.CL && window.CL.onDrawOverlay) window.CL.onDrawOverlay(cx, w2s, cam, now);
   // clock
   const t = S.time, cl = (S.mirror ? '⚖ ' : '') + (S.phase === 'plan' ? 'PLANNING' : `H+${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`);
-  txt(cl + (S.phase === 'battle' && S.paused ? '  ⏸' : ''), cam.ox + 10, cam.oy + 16, 13, '#fff', 'left', 'rgba(0,0,0,0.55)');
+  txt(cl + (S.phase === 'battle' && S.paused ? '  ⏸' : ''), cam.ox + 10, cam.oy + (S.pickMode ? 58 : 16), 13, '#fff', 'left', 'rgba(0,0,0,0.55)');
   /* pick prompt is the slim HTML bar */
   if (S.dragOn) txt(S.sel ? '✋ Drag on: move the yellow handles' : '✋ Drag on: select a unit first', cam.ox + 10, cam.oy + 40, 12, '#111', 'left', '#ffe14a');
 }
@@ -2870,7 +2870,7 @@ function markerHit(x, y, any) {
 }
 function tapAt(x, y) {
   const [wx, wy] = s2w(x, y);
-  if (S.pickMode && S.sel) { S.pickMode = false; const p = nearestOpen(clamp(wx, 10, WW - 10), clamp(wy, 10, WH - 10)); proposeEdit(S.nodes[S.sel], { target: p }); renderAll(); return; }
+  if (S.pickMode && S.sel) { const p = nearestOpen(clamp(wx, 10, WW - 10), clamp(wy, 10, WH - 10)); if (window.CL && window.CL.pickTargetAt) { window.CL.pickTargetAt(p.x, p.y); return; } S.pickMode = false; proposeEdit(S.nodes[S.sel], { target: p }); renderAll(); return; }
   let best = null, bd = 28;
   const farOut = cam.z < FAR;
   if (farOut) for (const C of COYS) { const p = coyBlobPos(C); if (!p) continue; const [a, b] = w2s(p.x, p.y), d = hyp(a - x, b - y) - 3; if (d < bd) { bd = d; best = S.U[C.id]; } }
