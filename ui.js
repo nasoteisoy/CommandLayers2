@@ -10,12 +10,13 @@
     seize: 'Seize', clear: 'Clear', hold: 'Hold', screen: 'Screen', recon: 'Recon', withdraw: 'Withdraw', regroup: 'Regroup',
     sbf: 'Support', reserve: 'Reserve', assault: 'Assault', cutoff: 'Cut-off', move: 'Move', suppress: 'Suppress', overwatch: 'Overwatch'
   };
-  const UI = { playerSide: 'GB', openCoy: new Set(), openPl: new Set(), panel: 'orders' };
+  const UI = { playerSide: 'GB', openCoy: new Set(), openPl: new Set(), panel: 'orders', cmdLevel: 'brigade', cmdUnit: 'B1' };
 
   function typeName(t) { return NAMES[t] || ((CL.T[t] && CL.T[t][1]) || t || '-'); }
   function bns() { return UI.playerSide === 'DE' && CL.S.mirror ? CL.DBNS : CL.BNS; }
   function unitName(n) {
     if (!n) return 'Unit';
+    if (n.level === 'bde' || n.id === 'BRG') return 'Brigade';
     if (n.level === 'bn') {
       const m = String(n.id).match(/^([BD])(\d)$/);
       const ord = m ? (m[2] === '1' ? '1st' : m[2] === '2' ? '2nd' : '3rd') : n.id;
@@ -24,8 +25,12 @@
     if (n.level === 'coy') return String(n.id) + ' Company';
     if (n.level === 'pl') {
       const u = CL.S.U[n.id];
-      const pn = u && u.pn ? u.pn : '';
-      return (pn ? pn + ' ' : '') + 'Platoon';
+      const local = u && u.pn ? ((u.pn - 1) % 3) + 1 : '';
+      return (n.coy || '') + '-' + local + ' Platoon';
+    }
+    if (n.level === 'sec') {
+      const u = CL.S.U[n.id];
+      return ((u && u.sn) || '') + ' Section';
     }
     return CL.nodeName(n);
   }
@@ -59,9 +64,9 @@
     const n = CL.S.nodes[nid];
     if (!n) return;
     const ds = CL.dispSpec(n);
-    const types = (CL.TYPES[n.level] || []).slice();
+    const types = (CL.TYPES[n.level === 'bde' ? 'bn' : n.level] || []).slice();
     if (ds.type && !types.includes(ds.type)) types.push(ds.type);
-    const level = n.level === 'bn' || n.level === 'coy' || n.level === 'pl' ? n.level : 'bn';
+    const level = n.level === 'bn' || n.level === 'coy' || n.level === 'pl' ? n.level : (n.level === 'sec' ? 'pl' : 'bn');
     const rows = types.map((t) => {
       const href = 'editor.html#' + level + ':' + patternKey(level, t);
       return '<div class="op-row' + (t === ds.type ? ' on' : '') + '">' +
@@ -88,24 +93,84 @@
     '</div>';
   }
 
+  function ensureBrigade() {
+    if (!CL.S.nodes.BRG) {
+      const b1 = CL.S.nodes.B1;
+      CL.S.nodes.BRG = { id: 'BRG', level: 'bde', coy: 'BRG', parent: null, kids: ['B1', 'B2', 'B3'], type: (b1 && b1.type) || 'seize', target: b1 && b1.target ? { x: b1.target.x, y: b1.target.y } : null, pos: null, gate: null, prio: 1, aggr: 1, locked: false, manual: false, auto: false, status: 'planned', prog: 0, q: 50, coh: 90, notes: [], flash: 0, ghost: null, changedT: -99, shown: null, ignored: null, byYou: false, rejected: false, orig: null, t0: 0, e0: 0, done: false, side: 'GB', bn: 'BRG' };
+    }
+    return CL.S.nodes.BRG;
+  }
+  function applyBrigade(patch) {
+    const br = ensureBrigade();
+    if (patch.type) br.type = patch.type;
+    if (patch.target) br.target = { x: patch.target.x, y: patch.target.y };
+    br.manual = true;
+    for (const id of ['B1', 'B2', 'B3']) {
+      const bn = CL.S.nodes[id];
+      if (!bn || bn.locked) continue;
+      const next = Object.assign({}, CL.dispSpec(bn), { type: br.type || bn.type });
+      if (br.target) next.target = { x: br.target.x, y: br.target.y };
+      CL.applyProp(bn, next, 'you');
+    }
+  }
   function renderChain() {
     if (UI.panel === 'reqs') { CL.S.tab = 'reqs'; $('pOrders').hidden = true; $('pReqs').hidden = false; $('pFeed').hidden = true; return; }
     $('pOrders').hidden = false; $('pReqs').hidden = true; $('pFeed').hidden = true;
     let h = '<div class="chain-h"><span>Unit</span><span>Objective</span><span>Target</span><span>Health</span></div><div class="chain">';
-    for (const B of bns()) {
-      const bn = CL.S.nodes[B.id];
-      if (!bn) continue;
-      h += row(bn, '');
-      for (const cid of bn.kids) {
-        const cn = CL.S.nodes[cid];
-        if (!cn || !cn.type) continue;
-        const open = UI.openCoy.has(cid);
-        h += row(cn, '<span>' + (open ? 'v' : '>') + '</span>');
-        if (!open) continue;
+    const level = UI.cmdLevel || 'brigade';
+    if (level === 'brigade') {
+      const br = ensureBrigade();
+      h += row(br, '');
+    }
+    if (level === 'platoon') {
+      const pn = CL.S.nodes[UI.cmdUnit];
+      if (pn) {
+        h += row(pn, '');
+        for (const sid of pn.kids) {
+          const sn = CL.S.nodes[sid];
+          if (sn) h += row(sn, '');
+        }
+      }
+    } else if (level === 'company') {
+      const cn = CL.S.nodes[UI.cmdUnit];
+      if (cn) {
+        h += row(cn, '');
         for (const pid of cn.kids) {
-          const pn = CL.S.nodes[pid];
-          if (!pn || !pn.type) continue;
-          h += row(pn, '');
+          const p = CL.S.nodes[pid];
+          if (p && p.type) h += row(p, '');
+        }
+      }
+    } else if (level === 'battalion') {
+      const bn = CL.S.nodes[UI.cmdUnit];
+      if (bn) {
+        h += row(bn, '');
+        for (const cid of bn.kids) {
+          const cn = CL.S.nodes[cid];
+          if (!cn) continue;
+          const open = UI.openCoy.has(cid);
+          h += row(cn, '<span>' + (open ? 'v' : '>') + '</span>');
+          if (!open) continue;
+          for (const pid of cn.kids) {
+            const p = CL.S.nodes[pid];
+            if (p) h += row(p, '');
+          }
+        }
+      }
+    } else {
+      for (const B of bns()) {
+        const bn = CL.S.nodes[B.id];
+        if (!bn) continue;
+        h += row(bn, '');
+        for (const cid of bn.kids) {
+          const cn = CL.S.nodes[cid];
+          if (!cn) continue;
+          const open = UI.openCoy.has(cid);
+          h += row(cn, '<span>' + (open ? 'v' : '>') + '</span>');
+          if (!open) continue;
+          for (const pid of cn.kids) {
+            const pn = CL.S.nodes[pid];
+            if (pn) h += row(pn, '');
+          }
         }
       }
     }
@@ -114,6 +179,7 @@
   }
 
   function applyEdit(nid, patch) {
+    if (nid === 'BRG') { applyBrigade(patch); CL.S.sel = 'BRG'; CL.renderAll(); return; }
     const n = CL.S.nodes[nid];
     if (!n) return;
     const prev = CL.S.pov;
@@ -125,6 +191,12 @@
     }
     CL.S.pov = prev;
     CL.S.sel = nid;
+    if (UI.cmdLevel && UI.cmdLevel !== 'brigade') {
+      n.locked = true;
+      if (n.level === 'coy' || n.level === 'pl') {
+        // keep the player's own sub-unit orders if they already set them
+      }
+    }
     CL.renderAll();
   }
 
@@ -142,6 +214,7 @@
       CL.S.sel = nid;
       CL.S.pickMode = true;
       UI.sheetBeforePick = CL.S.sheet;
+      UI.camBeforePick = { x: CL.cam.x, y: CL.cam.y, z: CL.cam.z, fit: CL.cam.fit };
       CL.S.sheet = 'min';
       CL.fitCam();
       CL.renderAll();
@@ -239,9 +312,16 @@
   if ($('bZoomIn')) $('bZoomIn').onclick = () => zoomBy(1.35);
   if ($('bZoomOut')) $('bZoomOut').onclick = () => zoomBy(1 / 1.35);
   $('bResetTop').onclick = () => { CL.restart(CL.S.seed); };
+  function restoreCamAfterPick() {
+    const c = UI.camBeforePick;
+    UI.camBeforePick = null;
+    if (!c || !UI.cmdLevel || UI.cmdLevel === 'brigade') return;
+    CL.cam.x = c.x; CL.cam.y = c.y; CL.cam.z = c.z; CL.cam.fit = c.fit;
+  }
   $('pickCancel').onclick = () => {
     CL.S.pickMode = false;
     if (UI.sheetBeforePick) CL.S.sheet = UI.sheetBeforePick;
+    restoreCamAfterPick();
     CL.renderAll();
   };
   // Target pick commits inside the map tap handler so pinch, wheel, and pan stay intact.
@@ -257,6 +337,8 @@
     CL.S.pickMode = false;
     if (UI.sheetBeforePick) CL.S.sheet = UI.sheetBeforePick;
     applyEdit(nid, { target });
+    restoreCamAfterPick();
+    CL.renderAll();
     return true;
   };
 
@@ -278,7 +360,9 @@
       $('stripBack').onclick = () => { UI.panel = 'orders'; CL.S.tab = 'orders'; CL.renderAll(); };
       return;
     }
-    strip.innerHTML = '<span class="stxt">' + esc(last) + '</span>' + (open ? '<button id="stripReq">Requests ' + open + '</button>' : '');
+    const lvName = UI.cmdLevel === 'battalion' ? 'Battalion' : UI.cmdLevel === 'company' ? 'Company' : UI.cmdLevel === 'platoon' ? 'Platoon' : 'Brigade';
+    strip.innerHTML = '<span class="stxt">' + esc(last) + '</span><button id="stripLevel">Level: ' + lvName + '</button>' + (open ? '<button id="stripReq">Requests ' + open + '</button>' : '');
+    if ($('stripLevel')) $('stripLevel').onclick = () => { if (window.CLOnline) window.CLOnline.openStartScreen(true); };
     if ($('stripReq')) $('stripReq').onclick = () => { UI.panel = 'reqs'; CL.S.tab = 'reqs'; CL.renderAll(); };
   }
 
@@ -293,9 +377,54 @@
     if (window.CLOnline && window.CLOnline.syncBar) window.CLOnline.syncBar();
   };
 
+  function commandedIds() {
+    const id = UI.cmdUnit;
+    const n = CL.S.nodes[id];
+    if (!n || UI.cmdLevel === 'brigade') return CL.BNS.map(b => b.id);
+    const ids = [id];
+    if (n.kids) ids.push(...n.kids);
+    return ids;
+  }
+  function frameCommand() {
+    const level = UI.cmdLevel || 'brigade';
+    if (level === 'brigade') { CL.fitCam(); return; }
+    const n = CL.S.nodes[UI.cmdUnit];
+    if (!n) { CL.fitCam(); return; }
+    if (level === 'battalion') { CL.fitBn(n.id); return; }
+    const p = CL.nodePos(n);
+    if (!p || !p.x) { CL.fitCam(); return; }
+    CL.centerOn(p.x, p.y, level === 'platoon' ? 1.6 : 1.05);
+  }
+  const prevOverlay = CL.onDrawOverlay;
+  CL.onDrawOverlay = (cx, w2s, cam, now) => {
+    if (prevOverlay) prevOverlay(cx, w2s, cam, now);
+    if (!UI.cmdLevel || UI.cmdLevel === 'brigade') return;
+    const n = CL.S.nodes[UI.cmdUnit];
+    if (!n) return;
+    const p = CL.nodePos(n);
+    if (!p || !p.x) return;
+    const [x, y] = w2s(p.x, p.y);
+    cx.save();
+    cx.strokeStyle = '#8ec5ff';
+    cx.lineWidth = 2;
+    cx.beginPath();
+    cx.arc(x, y, 18, 0, Math.PI * 2);
+    cx.stroke();
+    cx.restore();
+  };
+
   window.CLUI = {
     UI,
-    setPlayerSide(side) { UI.playerSide = side === 'DE' ? 'DE' : 'GB'; CL.renderAll(); }
+    setPlayerSide(side) { UI.playerSide = side === 'DE' ? 'DE' : 'GB'; CL.renderAll(); },
+    setCommandLevel(level, unit) {
+      UI.cmdLevel = level || 'brigade';
+      UI.cmdUnit = unit || (level === 'company' ? 'A' : level === 'platoon' ? 'P1' : 'B1');
+      CL.store.set('cl2-level', UI.cmdLevel);
+      CL.store.set('cl2-unit', UI.cmdUnit);
+      frameCommand();
+      CL.renderAll();
+    },
+    getCommandLevel() { return { level: UI.cmdLevel, unit: UI.cmdUnit }; }
   };
 
   // Companies start visible under each battalion; platoons open when a company is tapped.

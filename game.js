@@ -396,7 +396,7 @@ function buildOOB() {
       for (const B of DBNS) S.U[B.id] = mkUnit({ id: B.id, side: 'DE', kind: 'bnhq', coy: B.id, bn: B.id, name: `${B.name} HQ`, men: 8, lmg: 0, x: B.home[0], y: B.home[1], cmdr: mkPersona('bn', true) });
       S.deReg = mkPersona('bn', true); S.deReg.rank = 'Oberst';
     });
-    indexUnits(); return;
+    indexUnits(); varyStartReadiness(); return;
   }
   // German force: an infantry regiment's forward line, one sector per battalion; positions vary by scenario
   const v = S.seed % 3;
@@ -419,6 +419,25 @@ function buildOOB() {
     name: k === 'mg' ? 'MG team' : k === 'op' ? 'Outpost' : 'Gruppe', men: k === 'mg' ? 6 : k === 'op' ? 6 : 9, lmg: k === 'mg' ? 2 : 1, x, y, postX: x, postY: y,
   }));
   indexUnits();
+  varyStartReadiness();
+}
+function varyStartReadiness() {
+  const rng = mulberry((S.seed || 1) * 224737 + 91);
+  const roll = () => rng();
+  for (const u of S.units) {
+    if (u.kind !== 'sec' && u.kind !== 'gsec') continue;
+    const full = u.men;
+    u.men0 = full;
+    u.men = Math.max(1, full - (roll() < 0.18 ? 0 : 1 + Math.floor(roll() * 3)));
+    if (u.men > full) u.men = full;
+    if (full >= 10 && u.men < 7) u.men = 7;
+    u.coh = Math.round(72 + roll() * 24);
+    u.morale = Math.round((u.morale || 80) - 6 + roll() * 12);
+  }
+  for (const B of (S.mirror ? BNS.concat(DBNS) : BNS)) {
+    const hq = S.U[B.id];
+    if (hq) { hq.coh = Math.round(72 + roll() * 24); hq.morale = Math.round((hq.morale || 80) - 4 + roll() * 8); }
+  }
 }
 // per-company / per-battalion unit lists (built once: units never leave S.units)
 function indexUnits() {
@@ -2132,6 +2151,11 @@ function newScenario(seed, plan, mode) {
   S.aar = { atk: [], chain: {}, taken: {}, deTaken: {}, pinned: 0 }; S.result = null; S.lastDEfire = 0;
   S.de = S.mirror ? { sec: [], obj: 'Meeting engagement' } : { sec: DE_SEC.map(() => ({ catk: null, catkT: 480 + R() * 300, logged: false })), obj: 'Hold the river line' };
   buildOOB(); buildTree();
+  for (const id in S.nodes) {
+    const n = S.nodes[id];
+    if (n.level === 'sec' && S.U[id]) n.coh = S.U[id].coh;
+  }
+  if (typeof updCoh === 'function') updCoh();
   plan = plan || DEFAULT_PLAN;
   for (const B of BNS) {
     const bn = S.nodes[B.id], o = plan[B.id];
