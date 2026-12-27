@@ -728,11 +728,16 @@ function coyCandidates(type, X, from, cmdr) {
     if (!ok) continue;
     const tags = tagObj(v.tags);
     if (srch.styleTags) { tags.frontal = ang !== null && Math.abs(ang) < 0.1; tags.noLos = s ? !s.l : false; tags.wrong = !!wr; }
-    out.push({ roles, tags, vid: v.id });
+    out.push({ roles, tags, vid: v.id, vname: v.name || v.label });
   }
   return out;
 }
 // a commander chooses among candidates: perceived quality = real quality + noise (judgment, experience) + quirks
+function forceCands(cands, n) {
+  if (!n || !n.forceVid || !cands || !cands.length) return cands;
+  const hit = cands.filter(c => c.vid === n.forceVid);
+  return hit.length ? hit : cands;
+}
 function choose(cands, kind, X, from, cmdr, rate = ratePlan) {
   const W = DOC.score.prefs;
   const noise = W.noise * (1 - cmdr.judg) * (1 - 0.45 * cmdr.exp);
@@ -767,7 +772,7 @@ function plCandidates(pt, from, cmdr) {
     const look = sp.look === 'obj' ? X : sp.look === 'ahead' ? at(b, sp.side, sp.lookFwd) : null;
     return pickPos(c, sp.pick, look, cmdr);
   };
-  return B.variants.map(v => ({ roles: v.roles.map(r => { const pos = point(r.pos); return { type: r.type, pos, target: point(r.target) || X }; }), tags: tagObj(v.tags), vid: v.id }));
+  return B.variants.map(v => ({ roles: v.roles.map(r => { const pos = point(r.pos); return { type: r.type, pos, target: point(r.target) || X }; }), tags: tagObj(v.tags), vid: v.id, vname: v.name || v.label }));
 }
 
 // ---------------------------------------------------------------- objective tree
@@ -833,18 +838,19 @@ function bestAssign(free, roles, posOf) {
   return best || idx;
 }
 function decomposeCoy(n, who, dry) {
+  // vname recorded after pick
   const cm = cmdrOf(n), from = nodeFrom(n);
-  const pick = choose(coyCandidates(n.type, n.target, from, cm), coyKind(n.type), n.target, from, cm);
+  const pick = choose(forceCands(coyCandidates(n.type, n.target, from, cm), n), coyKind(n.type), n.target, from, cm);
   if (dry) return pick ? pick.q : 30;
   const res = { pls: 0, secs: 0 };
   if (!pick) return res;
-  n.q = pick.q; n.notes = pick.notes;
+  n.q = pick.q; n.notes = pick.notes; n.vname = pick.c.vname || '';
   const pls = n.kids.map(id => S.nodes[id]);
   const free = pls.filter(p => !p.locked && alive(S.U[p.id]));
-  const roles = pick.c.roles.slice().sort((a, b) => b.imp - a.imp).slice(0, free.length);
+  const roles = (n.forceVid ? pick.c.roles.slice() : pick.c.roles.slice().sort((a, b) => b.imp - a.imp)).slice(0, free.length);
   // an edited map with fewer roles than platoons: the spare platoons go into reserve behind the objective
   for (let i = roles.length, ad = unitV(n.target.x - from.x, n.target.y - from.y); i < free.length; i++) roles.push({ type: 'reserve', target: nearestOpen(n.target.x - ad.x * 280 - ad.y * 50 * (i - 1), n.target.y - ad.y * 280 + ad.x * 50 * (i - 1)), pos: null, imp: 0 });
-  const asg = bestAssign(free, roles, p => nodeFrom(p));
+  const asg = n.forceVid ? free.map((_, i) => i) : bestAssign(free, roles, p => nodeFrom(p));
   const roleNode = {};
   asg.forEach((ri, ui) => { if (ri < roles.length) roleNode[ri] = free[ui]; });
   asg.forEach((ri, ui) => {
@@ -865,17 +871,17 @@ const avg = (a) => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0);
 function decomposeBn(n, who, dry) {
   const cm = cmdrOf(n), from = nodeFrom(n);
   if (!n.type) return dry ? 30 : { coys: 0, pls: 0, secs: 0 };
-  const pick = withB(() => choose(bnCandidates(n.type, n.target, from), bnKind(n.type), n.target, from, cm, rateBn));
+  const pick = withB(() => choose(forceCands(bnCandidates(n.type, n.target, from), n), bnKind(n.type), n.target, from, cm, rateBn));
   if (dry) return pick ? pick.q : 30;
   const res = { coys: 0, pls: 0, secs: 0 };
   if (!pick) { n.notes = ['no battalion map for this objective']; return res; }
   n.vname = pick.c.vname;
   const coys = n.kids.map(id => S.nodes[id]);
   const free = coys.filter(c => !c.locked && coyUnits(c.id).some(u => u.kind === 'sec' && alive(u)));
-  const roles = pick.c.roles.slice().sort((a, b) => b.imp - a.imp).slice(0, free.length);
+  const roles = (n.forceVid ? pick.c.roles.slice() : pick.c.roles.slice().sort((a, b) => b.imp - a.imp)).slice(0, free.length);
   // fewer roles than companies (edited map): the spare companies go into reserve behind the objective
   for (let i = roles.length, ad = unitV(n.target.x - from.x, n.target.y - from.y); i < free.length; i++) roles.push({ type: 'reserve', target: nearestOpen(n.target.x - ad.x * 300 - ad.y * 120 * (i - 1), n.target.y - ad.y * 300 + ad.x * 120 * (i - 1)), pos: null, imp: 0 });
-  const asg = bestAssign(free, roles, c => nodeFrom(c));
+  const asg = n.forceVid ? free.map((_, i) => i) : bestAssign(free, roles, c => nodeFrom(c));
   const roleNode = {};
   asg.forEach((ri, ui) => { if (ri < roles.length) roleNode[ri] = free[ui]; });
   asg.forEach((ri, ui) => {
@@ -900,14 +906,15 @@ function bnRequal(n) {
 }
 function decomposePl(pl, who) {
   const cm = cmdrOf(pl), from = nodeFrom(pl), pt = specOf(pl);
-  const pick = choose(plCandidates(pt, from, cm), plKind(pt.type), pt.target, from, cm);
+  const pick = choose(forceCands(plCandidates(pt, from, cm), pl), plKind(pt.type), pt.target, from, cm);
   if (!pick) return 0;
   const secs = pl.kids.map(id => S.nodes[id]);
   const free = secs.filter(s => !s.locked && alive(S.U[s.id]));
   const roles = pick.c.roles.slice(0, free.length);
   // fewer section roles than sections (edited map): the spare sections hold at the platoon's position
   for (let i = roles.length, F = pt.pos || pt.target; i < free.length; i++) roles.push({ type: 'hold', target: nearestOpen(F.x + 20 * (i - 1), F.y + 15), pos: null });
-  const asg = bestAssign(free, roles, s => S.U[s.id]);
+  const asg = pl.forceVid ? free.map((_, i) => i) : bestAssign(free, roles, s => S.U[s.id]);
+  pl.vname = pick.c.vname || '';
   let n = 0;
   const ad = unitV(pt.target.x - from.x, pt.target.y - from.y);
   asg.forEach((ri, ui) => {
@@ -2237,7 +2244,7 @@ function newScenario(seed, plan, mode) {
     const bn = S.nodes[B.id];
     if (bn && bn.type) log('bn', 'info', B.id, `${B.name} orders: ${label(bn)}. ${cname(cmdrOf(bn))} plans: ${bn.vname || 'own plan'} (quality ${bn.q}). Companies: ${B.coys.map(c => `${c} ${label(S.nodes[c])}`).join(' · ')}.`, 'auto');
   }
-  log('coy', 'info', null, S.mirror ? '⚖ Mirror: a German regiment of the same size (3 battalions, 9 companies) is assembling north of the river. Neither side holds the villages. Review, edit, then ▶ Play.' : 'Brigade orders issued. Review, edit, then ▶ Play.', 'auto');
+  log('coy', 'info', null, S.mirror ? '⚖ Mirror: a German regiment of the same size (3 battalions, 9 companies) is assembling north of the river. Neither side holds the villages. Review, edit, then ▶ Play.' : (S.battleScale === 'platoon' ? 'Platoon' : S.battleScale === 'company' ? 'Company' : S.battleScale === 'battalion' ? 'Battalion' : 'Brigade') + ' orders issued. Review, edit, then ▶ Play.', 'auto');
   if (typeof resetTreeView === 'function') resetTreeView();
 }
 function startBattle() {
@@ -2637,7 +2644,7 @@ function cohBar(n) { const c = Math.round(cohOf(n)); return `<span class="cohb" 
 function treeHTML() {
   const open = COYS.some(C => !collapsed.has(C.id));
   let h = `<div class="filters bnf">${bnChips('bnf', S.bnF)}${open ? '<button class="ch" data-fold="1" aria-label="Fold all companies">⊟ Fold</button>' : ''}</div>`;
-  const walk = (id, d) => { const n = S.nodes[id]; h += rowHTML(n, d); if (!collapsed.has(id)) for (const k of n.kids) walk(k, d + 1); };
+  const walk = (id, d) => { const n = S.nodes[id]; if (!n) return; h += rowHTML(n, d); if (!collapsed.has(id)) for (const k of n.kids) walk(k, d + 1); };
   for (const B of BNS) if (S.bnF === 'all' || S.bnF === B.id) walk(B.id, 0);
   return h;
 }

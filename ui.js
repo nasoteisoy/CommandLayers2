@@ -41,7 +41,8 @@
 
   function objSelect(n) {
     const ds = CL.dispSpec(n);
-    return '<button class="pickbtn" data-lact="obj" data-nid="' + n.id + '" aria-label="Objective">' + esc(typeName(ds.type)) + '</button>';
+    const tac = n.vname ? ' · ' + String(n.vname).split(':')[0].trim() : '';
+    return '<button class="pickbtn" data-lact="obj" data-nid="' + n.id + '" aria-label="Objective">' + esc(typeName(ds.type) + tac) + '</button>';
   }
   function tgtSelect(n) {
     const ds = CL.dispSpec(n);
@@ -60,6 +61,16 @@
     const sub = level === 'bn' ? 'Coy' : level === 'coy' ? 'Pl' : 'Sec';
     return v.roles.map((r, i) => (i + 1) + ' ' + sub + ' ' + typeName(r.type)).join(', ');
   }
+  function variantsFor(level, type) {
+    const doc = CL.DOC;
+    const key = patternKey(level, type);
+    const block = doc && doc[level] && doc[level][key];
+    return (block && block.variants) || [];
+  }
+  function variantSummary(level, v) {
+    const sub = level === 'bn' ? 'Coy' : level === 'coy' ? 'Pl' : 'Sec';
+    return (v.roles || []).map((r, i) => (i + 1) + ' ' + sub + ': ' + typeName(r.type)).join(', ');
+  }
   function openObjectivePicker(nid) {
     const n = CL.S.nodes[nid];
     if (!n) return;
@@ -67,21 +78,41 @@
     const types = (CL.TYPES[n.level === 'bde' ? 'bn' : n.level] || []).slice();
     if (ds.type && !types.includes(ds.type)) types.push(ds.type);
     const level = n.level === 'bn' || n.level === 'coy' || n.level === 'pl' ? n.level : (n.level === 'sec' ? 'pl' : 'bn');
+    const canVar = n.level === 'bn' || n.level === 'coy' || n.level === 'pl';
     const rows = types.map((t) => {
       const href = 'editor.html#' + level + ':' + patternKey(level, t);
-      return '<div class="op-row' + (t === ds.type ? ' on' : '') + '">' +
+      const vars = canVar ? variantsFor(level, t) : [];
+      const open = UI.openObj === t;
+      let h = '<div class="op-row' + (t === ds.type ? ' on' : '') + '">' +
         '<button class="op-pick" data-opick="' + t + '" data-nid="' + nid + '"><b>' + esc(typeName(t)) + '</b><small>' + esc(patternPreview(level, t)) + '</small></button>' +
+        (canVar ? '<button class="op-exp" data-opexp="' + t + '" aria-label="Show tactics">' + vars.length + ' tactics ' + (open ? '▴' : '▾') + '</button>' : '') +
         '<a class="op-edit" href="' + href + '">Edit</a></div>';
+      if (canVar && open) {
+        h += '<div class="op-vars">' + vars.map((v) => {
+          const nm = String(v.name || v.label || v.id).split(':')[0].trim();
+          return '<div class="op-var"><button class="op-vpick" data-ovid="' + esc(v.id) + '" data-otype="' + t + '" data-nid="' + nid + '"><b>' + esc(nm) + '</b><small>' + esc(nm + ' — ' + variantSummary(level, v)) + '</small></button>' +
+            '<a class="op-edit" href="' + href + '">Edit</a></div>';
+        }).join('') + '</div>';
+      }
+      return h;
     }).join('');
     CL.openOv('<div class="op-head"><b>' + esc(unitName(n)) + '</b><button data-opclose="1">Close</button></div><div class="op-list">' + rows + '</div>', 'objpick');
     const box = $('ovBox');
     box.onclick = (e) => {
       const close = e.target.closest('[data-opclose]');
       if (close) { CL.closeOv(); return; }
+      const exp = e.target.closest('[data-opexp]');
+      if (exp) { UI.openObj = UI.openObj === exp.dataset.opexp ? '' : exp.dataset.opexp; openObjectivePicker(nid); return; }
+      const vp = e.target.closest('[data-ovid]');
+      if (vp) {
+        CL.closeOv();
+        applyEdit(vp.dataset.nid, { type: vp.dataset.otype, vid: vp.dataset.ovid });
+        return;
+      }
       const pick = e.target.closest('[data-opick]');
       if (!pick) return;
       CL.closeOv();
-      applyEdit(pick.dataset.nid, { type: pick.dataset.opick });
+      applyEdit(pick.dataset.nid, { type: pick.dataset.opick, vid: '' });
     };
   }
   function row(n, extraBtn) {
@@ -189,6 +220,11 @@
     if (nid === 'BRG') { applyBrigade(patch); CL.S.sel = 'BRG'; CL.renderAll(); return; }
     const n = CL.S.nodes[nid];
     if (!n) return;
+    if (patch && Object.prototype.hasOwnProperty.call(patch, 'vid')) {
+      n.forceVid = patch.vid || '';
+      patch = Object.assign({}, patch);
+      delete patch.vid;
+    }
     const prev = CL.S.pov;
     CL.S.pov = n.side || 'GB';
     if (CL.S.phase === 'plan' || (window.CLOnline && window.CLOnline.isPlanning())) {

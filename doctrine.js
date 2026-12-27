@@ -328,7 +328,10 @@ function sanVariants(list, roleFn, warn, path) {
     if (!isObj(v) || !Array.isArray(v.roles)) { warn.push(p); return; }
     const roles = v.roles.slice(0, 6).map((r, j) => roleFn(r, warn, `${p}.roles[${j}]`)).filter(Boolean);
     if (!roles.length) { warn.push(p); return; }
-    out.push({ id: typeof v.id === 'string' && v.id ? v.id.slice(0, 24) : 'v' + i, name: typeof v.name === 'string' && v.name.trim() ? v.name.slice(0, 80) : `Variant ${i + 1}`, tags: sanTags(v.tags), roles });
+    const nm = (typeof v.name === 'string' && v.name.trim()) ? v.name.trim() : ((typeof v.label === 'string' && v.label.trim()) ? v.label.trim() : `Variant ${i + 1}`);
+    const item = { id: typeof v.id === 'string' && v.id ? v.id.slice(0, 40) : 'v' + i, name: nm.slice(0, 80), label: nm.slice(0, 80), tags: sanTags(v.tags), roles };
+    if (v.custom) item.custom = true;
+    out.push(item);
   });
   return out.length ? out : null;
 }

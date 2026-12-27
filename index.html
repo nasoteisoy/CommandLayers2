@@ -315,7 +315,7 @@ button, a.btn-link { border-radius: 6px; border-width: 1px; min-height: 34px; fo
 .pickbtn { width: 100%; min-height: 30px; border-radius: 4px; border: 1px solid var(--line); background: #151910; color: var(--txt); font: inherit; font-size: 12px; padding: 0 6px; justify-content: flex-start; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .op-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .op-list { display: flex; flex-direction: column; gap: 6px; }
-.op-row { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: stretch; }
+.op-row { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; align-items: stretch; }
 .op-pick { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; text-align: left; min-height: 48px; padding: 6px 10px; background: #22281c; }
 .op-row.on .op-pick { border-color: #7eabe0; background: #1c2833; }
 .op-pick small { color: var(--dim); font-weight: 500; font-size: 11px; }
@@ -344,6 +344,11 @@ body.land #bZoomOut { right: calc(min(430px, 46vw) + 8px); }
 .lvl-seg button.on { border-color: #8ec5ff; color: #d7ecff; background: rgba(80,140,200,.18); }
 .urow.lv-sec { padding-left: 18px; }
 .urow.lv-pl { padding-left: 8px; }
+.op-exp { min-height: 36px; font-size: 12px; padding: 0 8px; }
+.op-vars { display: flex; flex-direction: column; gap: 4px; margin: 0 0 8px 10px; }
+.op-var { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+.op-vpick { text-align: left; min-height: 40px; }
+.op-vpick small { display: block; color: var(--dim); font-weight: 400; }
 </style>
 </head>
 <body>
