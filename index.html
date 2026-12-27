@@ -362,6 +362,18 @@ body.land #bZoomOut { right: calc(min(430px, 46vw) + 8px); }
 .le-actions button { flex: 1; min-height: 34px; }
 #tacLiveName { min-width: 110px; background: #151910; color: #eef0e2; border: 1px solid #55603a; border-radius: 4px; padding: 0 6px; }
 #sheet.live ~ .map-fab, body.live-edit .map-fab { bottom: calc(45vh + 10px) !important; }
+
+#drillEd { display: none; flex-direction: column; gap: 6px; padding: 6px 8px 8px; overflow: auto; }
+#drillEd.on { display: flex; }
+#sheet.drill { height: 45vh !important; }
+body.drill-on .map-fab { bottom: calc(45vh + 10px) !important; }
+body.land.drill-on #sheet { height: auto !important; }
+.dr-strip, .dr-runs { display: flex; gap: 4px; overflow-x: auto; }
+.dr-strip button, .dr-runs button { flex: 0 0 auto; min-height: 30px; font-size: 12px; }
+.dr-strip button.on { border-color: #8ec5ff; color: #d7ecff; }
+.dr-runs button.good { border-color: #6f8f55; }
+.dr-line { margin: 0; font-size: 12px; line-height: 1.35; color: #e6e2cf; }
+.dr-score, .dr-cmp { font-size: 12px; color: #d7d2b0; }
 </style>
 </head>
 <body>
@@ -399,6 +411,7 @@ body.land #bZoomOut { right: calc(min(430px, 46vw) + 8px); }
   </div>
   <div id="strip"></div>
   <div id="liveEd"></div>
+  <div id="drillEd"></div>
   <div id="pane">
     <div id="pOrders"></div>
     <div id="pFeed" hidden></div>
@@ -412,5 +425,6 @@ body.land #bZoomOut { right: calc(min(430px, 46vw) + 8px); }
 <script src="game.js"></script>
 <script src="ui.js"></script>
 <script src="online.js"></script>
+<script src="tactics.js"></script>
 </body>
 </html>

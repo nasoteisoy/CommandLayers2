@@ -424,6 +424,7 @@
         '<div class="btn-grid">' +
           '<button id="spClassic" class="green">Play Classic</button>' +
           '<button id="spMirror" class="blue">Play Mirror</button>' +
+          '<button id="spTactics">Tactics</button>' +
         '</div>' +
         (hasSave ? '<div style="margin-top:8px"><button id="spLoad" style="width:100%">Load Saved Game</button></div>' : '') +
       '</div>' +
@@ -458,6 +459,7 @@
       btn.onclick = () => { CL.store.set('cl2-unit', btn.dataset.cmdunit); renderStartScreen(); };
     });
     if ($('spClassic')) $('spClassic').onclick = () => startSinglePlay('def');
+    if ($('spTactics')) $('spTactics').onclick = () => { if (window.CLTactics) CLTactics.openDrills(); };
     if ($('spMirror')) $('spMirror').onclick = () => startSinglePlay('mirror');
     if ($('spLoad')) $('spLoad').onclick = () => { CL.loadPlan(1); CL.closeOv(); ST.lobbyOpen = false; };
     if ($('ogRefresh')) $('ogRefresh').onclick = fetchOpenGames;

@@ -1932,7 +1932,7 @@ function addReq(r) {
 const c0 = (n) => cmdrOf(n);
 function checkReqs(list = COYS) {
   for (const C of list) {
-    const n = S.nodes[C.id]; n.flags = n.flags || {}; S.pov = C.side;
+    const n = S.nodes[C.id]; if (!n) continue; n.flags = n.flags || {}; S.pov = C.side;
     if (S.reqs.some(r => r.status === 'open' && r.coy === C.id && r.kind === 'req')) continue;
     if (S.time < (n.reqCd || 60)) continue;
     const secs = coyUnits(C.id).filter(u => u.kind === 'sec');
@@ -2348,7 +2348,7 @@ function clampCam() {
 function centerOn(x, y, z) { cam.x = x; cam.y = y; if (z) cam.z = Math.max(cam.z, z); cam.fit = false; clampCam(); }
 const dispSpec = (n) => n.shown || specOf(n);
 let alpha = 0;
-const ipos = (u) => ({ x: lerp(u.px ?? u.x, u.x, alpha), y: lerp(u.py ?? u.y, u.y, alpha) });
+const ipos = (u) => u ? ({ x: lerp(u.px ?? u.x, u.x, alpha), y: lerp(u.py ?? u.y, u.y, alpha) }) : { x: 0, y: 0 };
 function arrow(x0, y0, x1, y1, col, w, dash, head = true) {
   const [a, b] = w2s(x0, y0), [c, d] = w2s(x1, y1);
   const L = hyp(c - a, d - b); if (L < 4) return;
@@ -2365,7 +2365,7 @@ function txt(s, x, y, size, col, align = 'center', bg) {
   cx.fillStyle = col; cx.fillText(s, x, y);
 }
 function rr(x, y, w, h, r) { cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); }
-function nodePos(n) { if (n.level === 'bn') return centroid(bnSecs(n.id).map(u => ({ ...ipos(u), state: u.state }))); if (n.level === 'sec') return ipos(S.U[n.id]); if (n.level === 'pl') return centroid(secsOf(n.id).map(u => ({ ...ipos(u), state: u.state, men: u.men }))); return centroid(coyUnits(n.id).filter(u => u.kind === 'sec').map(u => ({ ...ipos(u), state: u.state }))); }
+function nodePos(n) { if (!n) return { x: 0, y: 0 }; if (n.level === 'bn') return centroid(bnSecs(n.id).filter(Boolean).map(u => ({ ...ipos(u), state: u.state }))); if (n.level === 'sec') return ipos(S.U[n.id]); if (n.level === 'pl') return centroid(secsOf(n.id).filter(Boolean).map(u => ({ ...ipos(u), state: u.state, men: u.men }))); return centroid(coyUnits(n.id).filter(u => u && u.kind === 'sec').map(u => ({ ...ipos(u), state: u.state }))); }
 function selChain() { const out = new Set(); let n = S.sel && S.nodes[S.sel]; while (n) { out.add(n.id); n = n.parent && S.nodes[n.parent]; } return out; }
 function drawOrders(now) {
   const chain = selChain(), selN = S.sel && S.nodes[S.sel];
@@ -3074,7 +3074,7 @@ function adoptDoctrine() {
   for (const k of Object.keys(DOC)) delete DOC[k];
   Object.assign(DOC, next);
 }
-window.CL = {
+window.CL = { coverAt, los,
   S, cam, VERSION, FEAT, COYS, T, TYPES, specOf, label, dispSpec, proposeEdit, decide, decomposeCoy, decomposePl, answerReq, answerCounter, makeReq, tick, startBattle, newScenario,
   qualityOf, mkPersona, choose, coyCandidates, plCandidates, ratePlan, decomposeBn, bnCandidates, rateBn, threatFeats, makeBnReq, checkBnReqs, bnStatus, coyGateOK, markerHit, toggleDrag, BN, BNS, COY, withB, tapAt, fitBn, FAR, coyBlobPos, bnSecs, riverY, WW, WH, FEATS, los, findPath, resetTreeView, collapsed, strength, coyUnits, cmdrOf, unitsUnder, nodePos, unitScreen, w2s, s2w, select, renderAll, setSpeedV, speedToV,
   DBNS, DCOYS, deHQ, checkEndM, deTreeHTML, endHTML, menuHTML, savePlan, loadPlan, restart, fitCam, draw, prerender, centerOn, STATS, DOC, DOCL, adoptDoctrine, aar, control, warnsOf, updCoh, regroupSecs, featAt, setSpec, applyProp, nearestOpen, CB, OFFX,
