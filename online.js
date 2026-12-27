@@ -270,42 +270,27 @@
 
   function levelPickerHTML() {
     const lv = CL.store.get('cl2-level', 'brigade') || 'brigade';
-    let unit = CL.store.get('cl2-unit', 'B1') || 'B1';
     const seg = (items, attr, cur) => '<div class="lvl-seg">' + items.map(([k, l]) => '<button type="button" data-' + attr + '="' + k + '" class="' + (k === cur ? 'on' : '') + '">' + l + '</button>').join('') + '</div>';
-    let units = '';
-    if (lv === 'battalion') units = seg([['B1', '1st Bn'], ['B2', '2nd Bn'], ['B3', '3rd Bn']], 'cmdunit', /^B[123]$/.test(unit) ? unit : 'B1');
-    if (lv === 'company') units = seg(['A','B','C','D','E','F','G','H','I'].map(c => [c, c]), 'cmdunit', /^[A-I]$/.test(unit) ? unit : 'A');
-    if (lv === 'platoon') {
-      const pls = [];
-      for (let i = 0; i < 9; i++) for (let p = 1; p <= 3; p++) {
-        const id = 'P' + (i * 3 + p);
-        const coy = 'ABCDEFGHI'[i];
-        pls.push([id, coy + '-' + p]);
-      }
-      units = seg(pls, 'cmdunit', /^P\d+$/.test(unit) ? unit : 'P1');
-    }
-    return '<div class="lvl-box" id="cmdLevelPick"><div class="lvl-lbl">Command Level</div>' +
-      seg([['brigade','Brigade'],['battalion','Battalion'],['company','Company'],['platoon','Platoon']], 'cmdlv', lv) +
-      units + '</div>';
+    return '<div class="lvl-box" id="cmdLevelPick"><div class="lvl-lbl">Battle Scale / Command Level</div>' +
+      seg([['platoon','Platoon'],['company','Company'],['battalion','Battalion'],['brigade','Brigade']], 'cmdlv', lv) +
+      '</div>';
   }
 
   function readLevelChoice() {
     const level = (document.querySelector('[data-cmdlv].on') || {}).dataset;
-    const unitBtn = document.querySelector('[data-cmdunit].on');
     const lv = level && level.cmdlv ? level.cmdlv : (CL.store.get('cl2-level', 'brigade') || 'brigade');
-    let unit = unitBtn ? unitBtn.dataset.cmdunit : (CL.store.get('cl2-unit', 'B1') || 'B1');
-    if (lv === 'brigade') unit = 'B1';
-    if (lv === 'battalion' && !/^B[123]$/.test(unit)) unit = 'B1';
-    if (lv === 'company' && !/^[A-I]$/.test(unit)) unit = 'A';
-    if (lv === 'platoon' && !/^P\d+$/.test(unit)) unit = 'P1';
+    const unit = lv === 'company' ? 'E' : lv === 'platoon' ? 'P13' : 'B2';
     return { lv, unit };
   }
+
   function startSinglePlay(mode) {
     stopPoll();
     ST.active = null;
     CL.disableDeAI = false;
     CL.S.modePref = mode === 'mirror' ? 'mirror' : 'def';
     CL.store.set('cl-mode', CL.S.modePref);
+    const choiceEarly = readLevelChoice();
+    CL.store.set('cl2-level', choiceEarly.lv);
     CL.newScenario(CL.S.seed || 1, null, CL.S.modePref);
     if (window.CLUI) window.CLUI.setPlayerSide('GB');
     CL.fitCam();

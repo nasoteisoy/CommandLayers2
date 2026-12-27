@@ -921,7 +921,7 @@ function decomposePl(pl, who) {
   pl.notes = pick.notes;
   return n;
 }
-function planAll() { for (const C of COYS) decomposeCoy(S.nodes[C.id], 'plan'); }
+function planAll() { for (const C of COYS) if (S.nodes[C.id]) decomposeCoy(S.nodes[C.id], 'plan'); }
 // a node's own plan quality, for any level
 function selfQ(n) { return n.level === 'bn' ? decomposeBn(n, null, true) : decomposeCoy(n, null, true); }
 
@@ -929,7 +929,9 @@ function selfQ(n) { return n.level === 'bn' ? decomposeBn(n, null, true) : decom
 // how good would your version be, in the context of the plan around it?
 function qualityOf(n, sp) {
   if (n.level === 'coy' || n.level === 'bn') { const save = specOf(n); Object.assign(n, { type: sp.type, target: sp.target }); const q = selfQ(n); Object.assign(n, { type: save.type, target: save.target }); return q; }
-  const par = S.nodes[n.parent], from = nodeFrom(par);
+  const par = S.nodes[n.parent];
+  if (!par) return n.q || 50;
+  const from = nodeFrom(par);
   const roles = par.kids.map(k => (k === n.id ? sp : specOf(S.nodes[k]))).filter(r => r.type);
   const kind = n.level === 'pl' ? coyKind(par.type) : plKind(par.type);
   const plan = ratePlan(kind, par.target, roles, from);
@@ -1056,10 +1058,10 @@ function applyProp(n, prop, who) {
   n.byYou = who === 'you'; n.manual = who === 'you';
   n.flash = performance.now();
   if (n.level === 'bn') { const r = decomposeBn(n, 'cmdr'); log('bn', 'chg', n.id, `${bnName(n.id)} re-plans (${n.vname || 'own plan'}): ${r.coys} company, ${r.pls} platoon, ${r.secs} section tasks updated (plan quality ${n.q}).`, 'auto'); }
-  else if (n.level === 'coy') { const r = decomposeCoy(n, 'cmdr'); if (r.pls + r.secs) log('coy', 'chg', n.id, `${n.id} Coy re-plans: ${r.pls} platoon, ${r.secs} section tasks updated (plan quality ${n.q}).`, 'auto'); bnRequal(S.nodes[n.parent]); }
+  else if (n.level === 'coy') { const r = decomposeCoy(n, 'cmdr'); if (r.pls + r.secs) log('coy', 'chg', n.id, `${n.id} Coy re-plans: ${r.pls} platoon, ${r.secs} section tasks updated (plan quality ${n.q}).`, 'auto'); if (S.nodes[n.parent]) bnRequal(S.nodes[n.parent]); }
   else if (n.level === 'pl') { const k = decomposePl(n, 'cmdr'); if (k) log('pl', 'chg', n.id, `${nodeName(n)}: ${k} section tasks updated.`, 'auto'); }
-  else { const par = S.nodes[n.parent], from = nodeFrom(par), r = rateSec(specOf(n), unitV(par.target.x - from.x, par.target.y - from.y)); n.q = r.q; n.notes = r.notes; }
-  if (n.level === 'pl') { const par = S.nodes[n.parent]; par.q = Math.round(0.6 * qualityOf(n, specOf(n)) + 0.4 * avg(par.kids.map(k => S.nodes[k].q))); }
+  else { const par = S.nodes[n.parent]; if (par) { const from = nodeFrom(par), r = rateSec(specOf(n), unitV(par.target.x - from.x, par.target.y - from.y)); n.q = r.q; n.notes = r.notes; } }
+  if (n.level === 'pl') { const par = S.nodes[n.parent]; if (par) par.q = Math.round(0.6 * qualityOf(n, specOf(n)) + 0.4 * avg(par.kids.map(k => S.nodes[k].q))); }
 }
 // your answer to a counter-proposal
 function answerCounter(rq, how) {
@@ -1975,14 +1977,21 @@ function dePlan() {
     let post = r < M.main ? 'attack' : r < M.main + M.meet ? 'meet' : 'pivot';
     if (i === DBNS.length - 1 && !attacks) post = 'attack'; // the regiment always attacks somewhere
     if (post === 'attack') attacks++;
-    deOrder(B, post, post === 'attack' ? 'seize' : 'hold', FEAT[post === 'pivot' ? ALT_OBJ[B.sec] : MAIN_OBJ[B.sec]], 'opening plan');
+    if (S.nodes[B.id]) deOrder(B, post, post === 'attack' ? 'seize' : 'hold', FEAT[post === 'pivot' ? ALT_OBJ[B.sec] : MAIN_OBJ[B.sec]], 'opening plan');
   });
+  if (S.battleScale === 'company' && S.nodes.K5) {
+    const n = S.nodes.K5; n.type = 'seize'; n.target = { x: FEAT.church.x, y: FEAT.church.y }; decomposeCoy(n, 'plan');
+  }
+  if (S.battleScale === 'platoon' && S.nodes.Z13) {
+    const n = S.nodes.Z13; n.type = 'assault'; n.target = { x: FEAT.church.x, y: FEAT.church.y }; decomposePl(n, 'plan');
+  }
 }
 function deHQ() {
   const M = CB.mirror, ctl = control();
   S.pov = 'DE';
   for (const B of DBNS) {
     const n = S.nodes[B.id], H = S.dehq[B.id], secs = bnSecs(B.id);
+    if (!n || !H) continue;
     const men = secs.reduce((s, u) => s + (alive(u) && u.state !== 'broken' ? u.men : 0), 0), str = strength(secs);
     if (!men) continue;
     const c = centroid(secs.filter(u => u.state !== 'broken')); if (!c.x) continue;
@@ -2082,7 +2091,7 @@ function tick() {
   if (S.tickN % 10 === 0 && !S.mirror) deBrain();
   if (S.mirror && !(window.CL && window.CL.disableDeAI) && S.tickN % Math.max(2, Math.round(CB.mirror.think / dt)) === 0) deHQ();
   S.de.sec.forEach((D, si) => { if (D.catk && !D.logged && S.units.some(u => u.side === 'DE' && u.sector === si && u.role === 'catk' && u.vis)) { D.logged = true; log('coy', 'info', null, `⚠ Enemy counter-attack toward the ${FEAT[D.catk].name}!`, 'auto', BNS[si].id); } });
-  if (S.tickN % 30 === 0) { checkReqs(); for (const B of BNS) withB(() => checkBnReqs(S.nodes[B.id])); if (S.mirror && CB.mirror.reqs) checkReqs(DCOYS); }
+  if (S.tickN % 30 === 0) { checkReqs(); for (const B of BNS) if (S.nodes[B.id]) withB(() => checkBnReqs(S.nodes[B.id])); if (S.mirror && CB.mirror.reqs) checkReqs(DCOYS); }
   if (S.tickN % 120 === 0) feedCas();
   for (let i = S.pending.length - 1; i >= 0; i--) {
     const p = S.pending[i];
@@ -2111,8 +2120,9 @@ function checkEnd() {
   if (S.mirror) return checkEndM();
   const de = S.units.filter(u => u.side === 'DE' && alive(u) && u.state !== 'broken' && u.y > riverY(u.x) + 14);
   const gb = strength(S.units.filter(u => u.side === 'GB' && u.kind === 'sec'));
-  const coys = COYS.map(C => S.nodes[C.id]);
-  const done = coys.every(n => n.status === 'achieved' || n.status === 'failed');
+  let coys = COYS.map(C => S.nodes[C.id]).filter(Boolean);
+  if (!coys.length) coys = Object.values(S.nodes).filter(n => n.side !== 'DE' && n.level === 'pl');
+  const done = coys.length > 0 && coys.every(n => n.status === 'achieved' || n.status === 'failed');
   let msg = null;
   if (!de.length) msg = 'Enemy south of the river routed. Victory!';
   else if (gb < 0.3) msg = 'The brigade is spent. Defeat.';
@@ -2140,6 +2150,52 @@ function checkEndM() {
 // ---------------------------------------------------------------- scenario
 // each battalion attacks the village or strongpoint in its own sector; the textbook CO plans put companies on the flanking positions too
 const DEFAULT_PLAN = { B1: ['seize', 'ashford'], B2: ['seize', 'church'], B3: ['seize', 'manor'] };
+
+function applyBattleScale() {
+  const scale = S.battleScale || 'brigade';
+  S.battleBox = { x0: 0, x1: WW, y0: 160, y1: WH };
+  if (scale === 'brigade') return;
+  const keep = new Set();
+  const addPl = (pid) => { keep.add(pid); for (let s = 1; s <= 3; s++) keep.add(pid + 'S' + s); };
+  const addCoy = (cid) => { keep.add(cid); const c = COY[cid]; if (c && c.pls) c.pls.forEach(addPl); };
+  const addBn = (bid) => { keep.add(bid); (BN[bid].coys || []).forEach(addCoy); };
+  if (scale === 'battalion') {
+    addBn('B2');
+    if (S.mirror) addBn('R2');
+    S.battleBox = { x0: 920, x1: 2120, y0: 0, y1: 1000 };
+  } else if (scale === 'company') {
+    addCoy('E');
+    if (S.mirror) addCoy('K5');
+    S.battleBox = { x0: 1020, x1: 2020, y0: 280, y1: 980 };
+  } else {
+    addPl('P13');
+    if (S.mirror) addPl('Z13');
+    S.battleBox = { x0: 1240, x1: 1790, y0: 430, y1: 990 };
+  }
+  S.units = S.units.filter(u => {
+    if (u.side === 'DE' && !S.mirror) {
+      const f = u.feat || u.home;
+      if (scale === 'battalion') return !!(FEAT[f] && FEAT[f].sec === 1);
+      if (scale === 'company') return ['farm', 'church', 'xroads', 'wood', 'ridge', 'bridge'].includes(f);
+      return ['church', 'xroads'].includes(f);
+    }
+    return keep.has(u.id);
+  });
+  for (const id of Object.keys(S.U)) {
+    const u = S.U[id];
+    if (!u) continue;
+    if (u.kind === 'bnhq' && !keep.has(id)) { delete S.U[id]; continue; }
+    if (!keep.has(id) && u.side !== 'DE') delete S.U[id];
+    if (S.mirror && u.side === 'DE' && !keep.has(id) && u.kind !== 'mg' && u.kind !== 'gsec') delete S.U[id];
+  }
+  for (const id of Object.keys(S.nodes)) {
+    if (!keep.has(id)) delete S.nodes[id];
+  }
+  S.bnsAll = S.bnsAll.filter(B => S.nodes[B.id]);
+  S.coysAll = S.coysAll.filter(C => S.nodes[C.id]);
+  indexUnits();
+}
+
 function newScenario(seed, plan, mode) {
   S.seed = seed; S.rng = mulberry(seed * 7919 + 13); S.brng = mulberry(seed * 104729 + 31); S.drng = mulberry(seed * 7351 + 97); S.dbrng = mulberry(seed * 6007 + 3);
   S.mirror = (mode || S.modePref) === 'mirror'; S.pov = 'GB';
@@ -2150,7 +2206,9 @@ function newScenario(seed, plan, mode) {
   S.stats = { ach: { bn: 0, coy: 0, pl: 0, sec: 0 }, fail: { bn: 0, coy: 0, pl: 0, sec: 0 }, reqs: {}, gbCas: 0, deCas: 0, found: 0, nav: STATS };
   S.aar = { atk: [], chain: {}, taken: {}, deTaken: {}, pinned: 0 }; S.result = null; S.lastDEfire = 0;
   S.de = S.mirror ? { sec: [], obj: 'Meeting engagement' } : { sec: DE_SEC.map(() => ({ catk: null, catkT: 480 + R() * 300, logged: false })), obj: 'Hold the river line' };
+  S.battleScale = (typeof store !== 'undefined' && store.get('cl2-level', 'brigade')) || 'brigade';
   buildOOB(); buildTree();
+  applyBattleScale();
   for (const id in S.nodes) {
     const n = S.nodes[id];
     if (n.level === 'sec' && S.U[id]) n.coh = S.U[id].coh;
@@ -2159,18 +2217,25 @@ function newScenario(seed, plan, mode) {
   plan = plan || DEFAULT_PLAN;
   for (const B of BNS) {
     const bn = S.nodes[B.id], o = plan[B.id];
+    if (!bn) continue;
     if (o) bn.type = o[0], bn.target = { x: FEAT[o[1]].x, y: FEAT[o[1]].y };
     bn.flags = {};
   }
   if (plan.A) { // company-level plan (tests / old callers): the battalions keep their objectives but don't re-plan the companies
-    for (const C of COYS) { const n = S.nodes[C.id], o = plan[C.id]; if (!o) continue; n.type = o[0]; n.target = { x: FEAT[o[1]].x, y: FEAT[o[1]].y }; n.flags = {}; }
-    planAll(); for (const B of BNS) bnRequal(S.nodes[B.id]);
-  } else for (const B of BNS) decomposeBn(S.nodes[B.id], 'plan');
+    for (const C of COYS) { const n = S.nodes[C.id], o = plan[C.id]; if (!n || !o) continue; n.type = o[0]; n.target = { x: FEAT[o[1]].x, y: FEAT[o[1]].y }; n.flags = {}; }
+    planAll(); for (const B of BNS) if (S.nodes[B.id]) bnRequal(S.nodes[B.id]);
+  } else for (const B of BNS) if (S.nodes[B.id]) decomposeBn(S.nodes[B.id], 'plan');
+  if (S.battleScale === 'company' && S.nodes.E) {
+    const n = S.nodes.E; n.type = 'seize'; n.target = { x: FEAT.church.x, y: FEAT.church.y }; decomposeCoy(n, 'plan');
+  }
+  if (S.battleScale === 'platoon' && S.nodes.P13) {
+    const n = S.nodes.P13; n.type = 'assault'; n.target = { x: FEAT.church.x, y: FEAT.church.y }; decomposePl(n, 'plan');
+  }
   if (S.mirror) withSide('DE', () => withD(dePlan));
   for (const id in S.nodes) { S.nodes[id].flash = 0; S.nodes[id].ghost = null; S.nodes[id].status = 'planned'; }
   for (const B of BNS) {
     const bn = S.nodes[B.id];
-    if (bn.type) log('bn', 'info', B.id, `${B.name} orders: ${label(bn)}. ${cname(cmdrOf(bn))} plans: ${bn.vname || 'own plan'} (quality ${bn.q}). Companies: ${B.coys.map(c => `${c} ${label(S.nodes[c])}`).join(' · ')}.`, 'auto');
+    if (bn && bn.type) log('bn', 'info', B.id, `${B.name} orders: ${label(bn)}. ${cname(cmdrOf(bn))} plans: ${bn.vname || 'own plan'} (quality ${bn.q}). Companies: ${B.coys.map(c => `${c} ${label(S.nodes[c])}`).join(' · ')}.`, 'auto');
   }
   log('coy', 'info', null, S.mirror ? '⚖ Mirror: a German regiment of the same size (3 battalions, 9 companies) is assembling north of the river. Neither side holds the villages. Review, edit, then ▶ Play.' : 'Brigade orders issued. Review, edit, then ▶ Play.', 'auto');
   if (typeof resetTreeView === 'function') resetTreeView();
@@ -2179,7 +2244,7 @@ function startBattle() {
   if (S.phase !== 'plan') return;
   S.phase = 'battle'; S.paused = false;
   for (const id in S.nodes) { const n = S.nodes[id]; n.t0 = 0; }
-  for (const C of S.coysAll) { const n = S.nodes[C.id]; if (OFFX.has(n.type)) atkStart(n); }
+  for (const C of S.coysAll) { const n = S.nodes[C.id]; if (n && OFFX.has(n.type)) atkStart(n); }
   log('coy', 'info', null, 'H-hour. Advance!', 'auto');
 }
 
@@ -2261,15 +2326,17 @@ const w2s = (x, y) => [(x - cam.x) * cam.z + cam.ox + cam.vw / 2, (y - cam.y) * 
 const s2w = (sx, sy) => [(sx - cam.ox - cam.vw / 2) / cam.z + cam.x, (sy - cam.oy - cam.vh / 2) / cam.z + cam.y];
 const FITBOX = { x0: 0, x1: WW, y0: 160, y1: WH }; // ⤢ Fit: the whole front
 function fitBox(B) { cam.z = Math.min(cam.vw / (B.x1 - B.x0), cam.vh / (B.y1 - B.y0)); cam.x = (B.x0 + B.x1) / 2; cam.y = (B.y0 + B.y1) / 2; clampCam(); }
-function fitCam() { fitBox(FITBOX); cam.fit = true; }
+function fitCam() { fitBox(S.battleBox || FITBOX); cam.fit = true; }
 // one battalion's sector
 function fitBn(id) { const x = BN[id].home[0]; fitBox({ x0: x - 520, x1: x + 520, y0: 240, y1: WH - 10 }); cam.fit = false; }
 const FAR = 0.32; // below this zoom companies are drawn as one marker each
 function clampCam() {
-  const zmin = Math.min(cam.vw / WW, cam.vh / WH) * 0.9; cam.z = clamp(cam.z, zmin, 8);
+  const box = S.battleBox || { x0: 0, x1: WW, y0: 0, y1: WH };
+  const bw = box.x1 - box.x0, bh = box.y1 - box.y0;
+  const zmin = Math.min(cam.vw / bw, cam.vh / bh) * 0.92; cam.z = clamp(cam.z, zmin, 8);
   const hw = cam.vw / 2 / cam.z, hh = cam.vh / 2 / cam.z;
-  cam.x = hw * 2 >= WW ? WW / 2 : clamp(cam.x, hw, WW - hw);
-  cam.y = hh * 2 >= WH ? WH / 2 : clamp(cam.y, hh, WH - hh);
+  cam.x = hw * 2 >= bw ? (box.x0 + box.x1) / 2 : clamp(cam.x, box.x0 + hw, box.x1 - hw);
+  cam.y = hh * 2 >= bh ? (box.y0 + box.y1) / 2 : clamp(cam.y, box.y0 + hh, box.y1 - hh);
 }
 function centerOn(x, y, z) { cam.x = x; cam.y = y; if (z) cam.z = Math.max(cam.z, z); cam.fit = false; clampCam(); }
 const dispSpec = (n) => n.shown || specOf(n);
@@ -2306,7 +2373,7 @@ function drawOrders(now) {
     cx.globalAlpha = 1;
   }
   for (const C of COYS) {
-    const cn = S.nodes[C.id]; if (!cn.type) continue;
+    const cn = S.nodes[C.id]; if (!cn || !cn.type) continue;
     const ds = dispSpec(cn), col = C.col, dim = selN && (selN.level === 'bn' ? selN.id !== C.bn : !chain.has(C.id) && selN.coy !== C.id);
     cx.globalAlpha = dim ? 0.35 : 1;
     // company: phase line through the FUPs, target circle, main arrow
@@ -2504,7 +2571,7 @@ function draw(now) {
     }
   }
   if (cam.z < FAR) { for (const C of COYS) drawCoyBlob(C, now); } else for (const u of S.units) if (u.side === 'GB') drawUnit(u, now);
-  for (const B of BNS) drawUnit(S.U[B.id], now);
+  for (const B of BNS) if (S.U[B.id]) drawUnit(S.U[B.id], now);
   drawToasts(now);
   if (window.CL && window.CL.onDrawOverlay) window.CL.onDrawOverlay(cx, w2s, cam, now);
   // clock
@@ -2523,7 +2590,7 @@ const collapsed = new Set();
 const fl = { lvl: 'all', bn: 'all', kinds: new Set(['ach', 'chg', 'fail', 'req', 'cas', 'info', 'say']) };
 S.bnF = 'all'; S.rqF = 'all';
 // a new scenario starts with every company folded (battalion + company rows only)
-function resetTreeView() { collapsed.clear(); for (const C of COYS) { collapsed.add(C.id); for (const k of S.nodes[C.id].kids) collapsed.add(k); } S.bnF = 'all'; }
+function resetTreeView() { collapsed.clear(); for (const C of COYS) { if (!S.nodes[C.id]) continue; collapsed.add(C.id); for (const k of S.nodes[C.id].kids) collapsed.add(k); } S.bnF = 'all'; }
 // battalion filter chips, shared by the Orders, Feed and Requests tabs
 const bnChips = (attr, cur) => ['all', ...BNS.map(b => b.id)].map(id => `<button class="ch bnc${cur === id ? ' on' : ''}" data-${attr}="${id}" style="--cc:${id === 'all' ? '#888' : BN[id].col}">${id === 'all' ? 'All Bns' : BN[id].name}</button>`).join('');
 function refreshUI() { uiDirty = true; }

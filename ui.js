@@ -137,7 +137,14 @@
         h += row(cn, '');
         for (const pid of cn.kids) {
           const p = CL.S.nodes[pid];
-          if (p && p.type) h += row(p, '');
+          if (!p) continue;
+          const open = UI.openPl.has(pid);
+          h += row(p, '<span>' + (open ? 'v' : '>') + '</span>');
+          if (!open) continue;
+          for (const sid of p.kids) {
+            const sn = CL.S.nodes[sid];
+            if (sn) h += row(sn, '');
+          }
         }
       }
     } else if (level === 'battalion') {
@@ -223,6 +230,7 @@
     if (el.dataset.lact === 'toggle') {
       CL.S.sel = nid;
       if (n.level === 'coy') { if (UI.openCoy.has(nid)) UI.openCoy.delete(nid); else UI.openCoy.add(nid); }
+      if (n.level === 'pl') { if (UI.openPl.has(nid)) UI.openPl.delete(nid); else UI.openPl.add(nid); }
       if (n.level === 'bn') {
         const allOpen = n.kids.every(k => UI.openCoy.has(k));
         n.kids.forEach(k => { if (allOpen) UI.openCoy.delete(k); else UI.openCoy.add(k); });
@@ -253,8 +261,10 @@
   function drawPickRings(cx, w2s) {
     if (!CL.S.pickMode) return;
     cx.save();
+    const box = CL.S.battleBox;
     for (const f of CL.FEATS) {
       if (f.start) continue;
+      if (box && (f.x < box.x0 || f.x > box.x1 || f.y < box.y0 || f.y > box.y1)) continue;
       const [x, y] = w2s(f.x, f.y);
       cx.strokeStyle = 'rgba(232, 211, 138, .95)';
       cx.lineWidth = 2;
@@ -328,7 +338,9 @@
   CL.pickTargetAt = (wx, wy) => {
     if (!CL.S.pickMode || !CL.S.sel || !CL.S.nodes[CL.S.sel]) return false;
     let best = null, bd = 1e9;
+    const box = CL.S.battleBox;
     for (const f of CL.FEATS) {
+      if (box && (f.x < box.x0 || f.x > box.x1 || f.y < box.y0 || f.y > box.y1)) continue;
       const d = Math.hypot(f.x - wx, f.y - wy);
       if (d < bd) { bd = d; best = f; }
     }
@@ -385,16 +397,7 @@
     if (n.kids) ids.push(...n.kids);
     return ids;
   }
-  function frameCommand() {
-    const level = UI.cmdLevel || 'brigade';
-    if (level === 'brigade') { CL.fitCam(); return; }
-    const n = CL.S.nodes[UI.cmdUnit];
-    if (!n) { CL.fitCam(); return; }
-    if (level === 'battalion') { CL.fitBn(n.id); return; }
-    const p = CL.nodePos(n);
-    if (!p || !p.x) { CL.fitCam(); return; }
-    CL.centerOn(p.x, p.y, level === 'platoon' ? 1.6 : 1.05);
-  }
+  function frameCommand() { CL.fitCam(); }
   const prevOverlay = CL.onDrawOverlay;
   CL.onDrawOverlay = (cx, w2s, cam, now) => {
     if (prevOverlay) prevOverlay(cx, w2s, cam, now);
