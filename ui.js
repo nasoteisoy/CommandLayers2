@@ -86,12 +86,12 @@
       let h = '<div class="op-row' + (t === ds.type ? ' on' : '') + '">' +
         '<button class="op-pick" data-opick="' + t + '" data-nid="' + nid + '"><b>' + esc(typeName(t)) + '</b><small>' + esc(patternPreview(level, t)) + '</small></button>' +
         (canVar ? '<button class="op-exp" data-opexp="' + t + '" aria-label="Show tactics">' + vars.length + ' tactics ' + (open ? '▴' : '▾') + '</button>' : '') +
-        '<a class="op-edit" href="' + href + '">Edit</a></div>';
+        '<button type="button" class="op-edit" data-liveedit="1" data-nid="' + nid + '" data-otype="' + t + '">Edit</button></div>';
       if (canVar && open) {
         h += '<div class="op-vars">' + vars.map((v) => {
           const nm = String(v.name || v.label || v.id).split(':')[0].trim();
           return '<div class="op-var"><button class="op-vpick" data-ovid="' + esc(v.id) + '" data-otype="' + t + '" data-nid="' + nid + '"><b>' + esc(nm) + '</b><small>' + esc(nm + ' — ' + variantSummary(level, v)) + '</small></button>' +
-            '<a class="op-edit" href="' + href + '">Edit</a></div>';
+            '<button type="button" class="op-edit" data-liveedit="1" data-nid="' + nid + '" data-otype="' + t + '" data-ovid="' + esc(v.id) + '">Edit</button></div>';
         }).join('') + '</div>';
       }
       return h;
@@ -101,6 +101,12 @@
     box.onclick = (e) => {
       const close = e.target.closest('[data-opclose]');
       if (close) { CL.closeOv(); return; }
+      const live = e.target.closest('[data-liveedit]');
+      if (live) {
+        CL.closeOv();
+        openLiveEditor(live.dataset.nid, live.dataset.otype, live.dataset.ovid || '');
+        return;
+      }
       const exp = e.target.closest('[data-opexp]');
       if (exp) { UI.openObj = UI.openObj === exp.dataset.opexp ? '' : exp.dataset.opexp; openObjectivePicker(nid); return; }
       const vp = e.target.closest('[data-ovid]');
@@ -437,6 +443,7 @@
   const prevOverlay = CL.onDrawOverlay;
   CL.onDrawOverlay = (cx, w2s, cam, now) => {
     if (prevOverlay) prevOverlay(cx, w2s, cam, now);
+    if (typeof LE !== 'undefined' && LE.open) drawLivePreview(cx, w2s);
     if (!UI.cmdLevel || UI.cmdLevel === 'brigade') return;
     const n = CL.S.nodes[UI.cmdUnit];
     if (!n) return;
@@ -451,6 +458,254 @@
     cx.stroke();
     cx.restore();
   };
+
+
+  function drawLivePreview(cx, w2s) {
+    const unit = LE.nid && CL.S.nodes[LE.nid];
+    if (!unit || !unit.kids) return;
+    cx.save();
+    unit.kids.forEach((kid, i) => {
+      const sn = CL.S.nodes[kid];
+      if (!sn) return;
+      const from = CL.nodePos(sn);
+      const ds = CL.dispSpec(sn);
+      const to = ds.pos || ds.target;
+      if (!from || !from.x || !to) return;
+      const [x0, y0] = w2s(from.x, from.y);
+      const [x1, y1] = w2s(to.x, to.y);
+      const t = ds.type;
+      const col = (t === 'assault' || t === 'seize' || t === 'clear') ? '#e07a3a' : (t === 'suppress' || t === 'overwatch' || t === 'sbf') ? '#5eb0d6' : '#7dba6a';
+      cx.strokeStyle = col;
+      cx.lineWidth = 2;
+      cx.setLineDash(t === 'recon' || t === 'withdraw' ? [5, 4] : []);
+      cx.beginPath(); cx.moveTo(x0, y0); cx.lineTo(x1, y1); cx.stroke();
+      cx.setLineDash([]);
+      const label = (i + 1) + ': ' + typeName(t);
+      cx.font = '11px sans-serif';
+      const w = cx.measureText(label).width + 6;
+      cx.fillStyle = 'rgba(0,0,0,.55)';
+      cx.fillRect(x0 + 8, y0 - 16, w, 14);
+      cx.fillStyle = col;
+      cx.fillText(label, x0 + 11, y0 - 5);
+    });
+    cx.restore();
+  }
+  const LE = { open: false, level: 'pl', obj: 'assault', vi: 0, nid: null };
+  const LE_POS = [['front', 'Front'], ['left', 'Left Flank'], ['right', 'Right Flank'], ['support', 'Support'], ['reserve', 'Reserve']];
+  const LE_ORD = ['1st', '2nd', '3rd', '4th'];
+  const LE_SUB = { bn: 'Company', coy: 'Platoon', pl: 'Section' };
+  function leKey(level, obj) { return level === 'pl' && obj === 'seize' ? 'assault' : obj; }
+  function leBlock() {
+    const doc = CL.DOC;
+    const k = leKey(LE.level, LE.obj);
+    return doc[LE.level] && doc[LE.level][k];
+  }
+  function leTypes(level) {
+    if (level === 'bn') return CL.TYPES.bn || [];
+    if (level === 'coy') return CL.TYPES.coy || [];
+    return CL.TYPES.pl || [];
+  }
+  function leSubTypes() {
+    if (LE.level === 'bn') return CL.TYPES.coy || [];
+    if (LE.level === 'coy') return CL.TYPES.pl || [];
+    return CL.TYPES.sec || ['move', 'suppress', 'assault', 'hold', 'overwatch'];
+  }
+  function lePosOf(role) {
+    if (LE.level === 'pl') {
+      const p = role.pos;
+      if (!p) return 'front';
+      if ((p.fwd || 0) <= -28) return 'reserve';
+      if ((p.side || 0) <= -24) return 'left';
+      if ((p.side || 0) >= 24) return 'right';
+      if ((p.fwd || 0) < -8 || role.type === 'overwatch' || role.type === 'suppress') return 'support';
+      return 'front';
+    }
+    const k = role.place && role.place.kind;
+    if (k === 'flank') return (role.place.dir || 1) < 0 ? 'left' : 'right';
+    if (k === 'behind') return 'reserve';
+    if (k === 'fire') return 'support';
+    if (k === 'offset') {
+      if (role.type === 'sbf' || role.type === 'support') return 'support';
+      return (role.place.side || 0) < 0 ? 'left' : 'right';
+    }
+    return 'front';
+  }
+  function leSetPos(role, pos) {
+    const D = window.CLDoctrine;
+    const clone = (o) => JSON.parse(JSON.stringify(o || {}));
+    if (LE.level === 'pl') {
+      if (pos === 'front') role.pos = { base: 'obj', side: 0, fwd: 0, pick: 0, look: 'none', lookFwd: 200 };
+      else if (pos === 'left') role.pos = { base: 'obj', side: -30, fwd: 0, pick: 20, look: 'obj', lookFwd: 200 };
+      else if (pos === 'right') role.pos = { base: 'obj', side: 30, fwd: 0, pick: 20, look: 'obj', lookFwd: 200 };
+      else if (pos === 'support') role.pos = { base: 'obj', side: 0, fwd: -20, pick: 30, look: 'obj', lookFwd: 200 };
+      else role.pos = { base: 'pos', side: 0, fwd: -30, pick: 20, look: 'none', lookFwd: 200 };
+      return;
+    }
+    if (LE.level === 'bn') {
+      if (pos === 'front') role.place = { kind: 'objective' };
+      else if (pos === 'left') role.place = Object.assign({ kind: 'flank' }, clone(D.BN_PLACE_DEF.flank), { dir: -1 });
+      else if (pos === 'right') role.place = Object.assign({ kind: 'flank' }, clone(D.BN_PLACE_DEF.flank), { dir: 1 });
+      else if (pos === 'support') role.place = Object.assign({ kind: 'offset' }, clone(D.BN_PLACE_DEF.offset));
+      else role.place = Object.assign({ kind: 'behind' }, clone(D.BN_PLACE_DEF.behind));
+    } else {
+      if (pos === 'front') role.place = Object.assign({ kind: 'fup' }, clone(D.PLACE_DEF.fup));
+      else if (pos === 'left') role.place = Object.assign({ kind: 'offset' }, clone(D.PLACE_DEF.offset), { side: -40 });
+      else if (pos === 'right') role.place = Object.assign({ kind: 'offset' }, clone(D.PLACE_DEF.offset), { side: 40 });
+      else if (pos === 'support') role.place = Object.assign({ kind: 'fire' }, clone(D.PLACE_DEF.fire));
+      else role.place = Object.assign({ kind: 'behind' }, clone(D.PLACE_DEF.behind));
+    }
+  }
+  function leObjType() {
+    return LE.level === 'pl' && LE.obj === 'seize' ? 'assault' : LE.obj;
+  }
+  function persistAndApply() {
+    const b = leBlock();
+    const v = b && b.variants[LE.vi];
+    window.CLDoctrine.save(CL.DOC);
+    if (CL.adoptDoctrine) CL.adoptDoctrine();
+    const vid = v && v.id;
+    const type = leObjType();
+    const selected = LE.nid && CL.S.nodes[LE.nid];
+    for (const id in CL.S.nodes) {
+      const n = CL.S.nodes[id];
+      if (!n || n.side === 'DE') continue;
+      if (n.level !== LE.level) continue;
+      const sameObj = n.type === type || (LE.level === 'pl' && type === 'assault' && n.type === 'assault');
+      const selectedMatch = selected && n.id === selected.id;
+      const running = sameObj && vid && (n.forceVid === vid || (v && n.vname && (n.vname === v.name || n.vname === v.label)));
+      if (!selectedMatch && !running) continue;
+      if (selectedMatch && n.level !== LE.level) continue;
+      n.forceVid = vid || '';
+      const patch = { type: selectedMatch ? type : n.type };
+      const prev = CL.S.pov;
+      CL.S.pov = n.side || 'GB';
+      CL.applyProp(n, Object.assign({}, CL.dispSpec(n), patch), 'you');
+      CL.S.pov = prev;
+      n.locked = true;
+    }
+    CL.renderAll();
+    renderLiveEditor();
+  }
+  function renderLiveEditor() {
+    const box = $('liveEd');
+    if (!box) return;
+    if (!LE.open) { box.classList.remove('on'); box.innerHTML = ''; return; }
+    box.classList.add('on');
+    const b = leBlock();
+    if (b && b.variants && LE.vi >= b.variants.length) LE.vi = 0;
+    const v = b && b.variants[LE.vi];
+    const levels = [['bn', 'Battalion'], ['coy', 'Company'], ['pl', 'Platoon']];
+    let h = '<div class="le-row">' + levels.map(([k, l]) => '<button type="button" data-lel="' + k + '" class="' + (LE.level === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div>';
+    const objs = leTypes(LE.level);
+    h += '<div class="le-row">' + objs.map(t => {
+      const key = LE.level === 'pl' && t === 'assault' ? 'assault' : t;
+      const on = leKey(LE.level, LE.obj) === key || LE.obj === t;
+      return '<button type="button" data-leo="' + t + '" class="' + (on ? 'on' : '') + '">' + esc(typeName(t)) + '</button>';
+    }).join('') + '</div>';
+    if (b && b.variants) {
+      h += '<div class="le-row">' + b.variants.map((vv, i) => '<button type="button" data-lev="' + i + '" class="' + (LE.vi === i ? 'on' : '') + '">' + esc(String(vv.name || vv.label || ('Tactic ' + (i + 1))).split(':')[0]) + '</button>').join('') + '<button type="button" data-lenew="1">+ New Tactic</button></div>';
+    }
+    if (v && v.custom) {
+      h += '<div class="le-row"><input id="tacLiveName" maxlength="40" value="' + esc(v.name || v.label || '') + '"><button type="button" data-ledel="1">Delete</button></div>';
+    }
+    const types = leSubTypes();
+    if (v) (v.roles || []).forEach((r, i) => {
+      const opts = types.slice();
+      if (r.type && !opts.includes(r.type)) opts.push(r.type);
+      h += '<div class="le-slot"><b>' + LE_ORD[i] + ' ' + LE_SUB[LE.level] + '</b>' +
+        '<select data-lert="' + i + '" aria-label="Action">' + opts.map(t => '<option value="' + t + '"' + (t === r.type ? ' selected' : '') + '>' + esc(typeName(t)) + '</option>').join('') + '</select>' +
+        '<select data-lerp="' + i + '" aria-label="Position">' + LE_POS.map(([k, l]) => '<option value="' + k + '"' + (lePosOf(r) === k ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></div>';
+    });
+    h += '<div class="le-actions"><button type="button" data-lereset="1">Reset</button><button type="button" data-ledone="1">Done</button></div>';
+    box.innerHTML = h;
+    box.querySelectorAll('[data-lel]').forEach(btn => btn.onclick = () => { LE.level = btn.dataset.lel; LE.vi = 0; LE.obj = leTypes(LE.level)[0] || 'seize'; persistAndApply(); });
+    box.querySelectorAll('[data-leo]').forEach(btn => btn.onclick = () => { LE.obj = btn.dataset.leo; LE.vi = 0; persistAndApply(); });
+    box.querySelectorAll('[data-lev]').forEach(btn => btn.onclick = () => { LE.vi = +btn.dataset.lev; persistAndApply(); });
+    const neu = box.querySelector('[data-lenew]');
+    if (neu) neu.onclick = () => {
+      const blk = leBlock();
+      const src = blk.variants[LE.vi] || blk.variants[0];
+      const copy = JSON.parse(JSON.stringify(src));
+      copy.id = 'custom-' + Date.now().toString(36);
+      copy.name = 'New Tactic';
+      copy.label = 'New Tactic';
+      copy.custom = true;
+      blk.variants.push(copy);
+      LE.vi = blk.variants.length - 1;
+      persistAndApply();
+    };
+    const del = box.querySelector('[data-ledel]');
+    if (del) del.onclick = () => {
+      const blk = leBlock();
+      if (!blk.variants[LE.vi] || !blk.variants[LE.vi].custom) return;
+      blk.variants.splice(LE.vi, 1);
+      LE.vi = 0;
+      persistAndApply();
+    };
+    const name = box.querySelector('#tacLiveName');
+    if (name) name.onchange = () => {
+      const vv = leBlock().variants[LE.vi];
+      vv.name = name.value.trim() || 'New Tactic';
+      vv.label = vv.name;
+      persistAndApply();
+    };
+    box.querySelectorAll('[data-lert]').forEach(s => s.onchange = () => { leBlock().variants[LE.vi].roles[+s.dataset.lert].type = s.value; persistAndApply(); });
+    box.querySelectorAll('[data-lerp]').forEach(s => s.onchange = () => { leSetPos(leBlock().variants[LE.vi].roles[+s.dataset.lerp], s.value); persistAndApply(); });
+    const reset = box.querySelector('[data-lereset]');
+    if (reset) reset.onclick = () => {
+      const fresh = window.CLDoctrine.defaults();
+      const k = leKey(LE.level, LE.obj);
+      const blk = leBlock();
+      if (fresh[LE.level] && fresh[LE.level][k] && blk) {
+        const customs = (blk.variants || []).filter(x => x.custom);
+        blk.variants = JSON.parse(JSON.stringify(fresh[LE.level][k].variants)).concat(customs);
+      }
+      LE.vi = 0;
+      persistAndApply();
+    };
+    const done = box.querySelector('[data-ledone]');
+    if (done) done.onclick = () => closeLiveEditor();
+  }
+  function openLiveEditor(nid, otype, vid) {
+    const n = (nid && CL.S.nodes[nid]) || (CL.S.sel && CL.S.nodes[CL.S.sel]) || null;
+    LE.nid = n ? n.id : (UI.cmdUnit || null);
+    let level = n && (n.level === 'bn' || n.level === 'coy' || n.level === 'pl') ? n.level : null;
+    if (!level) {
+      const cmd = UI.cmdLevel;
+      level = cmd === 'platoon' ? 'pl' : cmd === 'company' ? 'coy' : 'bn';
+      if (cmd === 'platoon') LE.nid = UI.cmdUnit;
+      else if (cmd === 'company') LE.nid = UI.cmdUnit;
+      else if (cmd === 'battalion') LE.nid = UI.cmdUnit;
+      else LE.nid = 'B1';
+    }
+    if (n && n.level === 'sec') { level = 'pl'; LE.nid = n.parent; }
+    if (n && n.level === 'bde') { level = 'bn'; LE.nid = 'B1'; }
+    LE.level = level;
+    const unit = CL.S.nodes[LE.nid];
+    LE.obj = otype || (unit && unit.type) || (level === 'pl' ? 'assault' : 'seize');
+    if (LE.level === 'pl' && LE.obj === 'seize') LE.obj = 'assault';
+    const b = leBlock();
+    LE.vi = 0;
+    if (b && b.variants) {
+      const want = vid || (unit && unit.forceVid) || '';
+      const idx = b.variants.findIndex(v => v.id === want || (unit && unit.vname && (v.name === unit.vname || v.label === unit.vname)));
+      if (idx >= 0) LE.vi = idx;
+    }
+    LE.open = true;
+    $('sheet').classList.add('live'); document.body.classList.add('live-edit');
+    $('pane').hidden = true;
+    renderLiveEditor();
+    persistAndApply();
+  }
+  function closeLiveEditor() {
+    LE.open = false;
+    $('sheet').classList.remove('live'); document.body.classList.remove('live-edit');
+    $('pane').hidden = false;
+    renderLiveEditor();
+    CL.renderAll();
+  }
+  if ($('bPatterns')) $('bPatterns').onclick = (e) => { e.preventDefault(); openLiveEditor(CL.S.sel); };
+
 
   window.CLUI = {
     UI,

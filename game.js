@@ -3069,10 +3069,15 @@ if (DOCL.custom) log('coy', 'info', null, '🛠 Custom doctrine in use (Objectiv
 window.addEventListener('pageshow', (e) => { if (e.persisted && window.CLDoctrine.load().raw !== DOCL.raw) location.reload(); });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 requestAnimationFrame(frame);
+function adoptDoctrine() {
+  const next = window.CLDoctrine.load().doc;
+  for (const k of Object.keys(DOC)) delete DOC[k];
+  Object.assign(DOC, next);
+}
 window.CL = {
   S, cam, VERSION, FEAT, COYS, T, TYPES, specOf, label, dispSpec, proposeEdit, decide, decomposeCoy, decomposePl, answerReq, answerCounter, makeReq, tick, startBattle, newScenario,
   qualityOf, mkPersona, choose, coyCandidates, plCandidates, ratePlan, decomposeBn, bnCandidates, rateBn, threatFeats, makeBnReq, checkBnReqs, bnStatus, coyGateOK, markerHit, toggleDrag, BN, BNS, COY, withB, tapAt, fitBn, FAR, coyBlobPos, bnSecs, riverY, WW, WH, FEATS, los, findPath, resetTreeView, collapsed, strength, coyUnits, cmdrOf, unitsUnder, nodePos, unitScreen, w2s, s2w, select, renderAll, setSpeedV, speedToV,
-  DBNS, DCOYS, deHQ, checkEndM, deTreeHTML, endHTML, menuHTML, savePlan, loadPlan, restart, fitCam, draw, prerender, centerOn, STATS, DOC, DOCL, aar, control, warnsOf, updCoh, regroupSecs, featAt, setSpec, applyProp, nearestOpen, CB, OFFX,
+  DBNS, DCOYS, deHQ, checkEndM, deTreeHTML, endHTML, menuHTML, savePlan, loadPlan, restart, fitCam, draw, prerender, centerOn, STATS, DOC, DOCL, adoptDoctrine, aar, control, warnsOf, updCoh, regroupSecs, featAt, setSpec, applyProp, nearestOpen, CB, OFFX,
   dispStatus, cohOf, nodeName, cname, word, COYCOL, playPause, stepOnce, openOv, closeOv, setTab, openCard, tName, treeHTML, editorHTML, renderOrders, renderTop, renderDrag, withSide, withD, dePlan, alive, ipos, store,
   fast(sec) { for (let i = 0; i < sec / TICK && !S.endMsg; i++) tick(); renderAll(); },
 };

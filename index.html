@@ -349,6 +349,19 @@ body.land #bZoomOut { right: calc(min(430px, 46vw) + 8px); }
 .op-var { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
 .op-vpick { text-align: left; min-height: 40px; }
 .op-vpick small { display: block; color: var(--dim); font-weight: 400; }
+
+#liveEd { display: none; flex-direction: column; gap: 6px; padding: 4px 8px 8px; overflow: auto; }
+#liveEd.on { display: flex; }
+#sheet.live { height: 45vh !important; }
+.le-row { display: flex; gap: 4px; overflow-x: auto; align-items: center; padding-bottom: 2px; }
+.le-row button, .le-row select, .le-row input { flex: 0 0 auto; min-height: 30px; font-size: 12px; }
+.le-row button.on { border-color: #8ec5ff; color: #d7ecff; }
+.le-slot { display: grid; grid-template-columns: 78px 1fr 1fr; gap: 4px; align-items: center; }
+.le-slot select { min-height: 30px; width: 100%; }
+.le-actions { display: flex; gap: 6px; }
+.le-actions button { flex: 1; min-height: 34px; }
+#tacLiveName { min-width: 110px; background: #151910; color: #eef0e2; border: 1px solid #55603a; border-radius: 4px; padding: 0 6px; }
+#sheet.live ~ .map-fab, body.live-edit .map-fab { bottom: calc(45vh + 10px) !important; }
 </style>
 </head>
 <body>
@@ -360,7 +373,7 @@ body.land #bZoomOut { right: calc(min(430px, 46vw) + 8px); }
   <input id="spd" type="range" min="0" max="100" value="73" hidden aria-label="Speed">
   <button id="bSpeed" aria-label="Speed">4x</button>
   <span id="spdL" hidden>4x</span>
-  <a id="bPatterns" class="btn-link" href="editor.html#bn">Edit Patterns</a>
+  <button id="bPatterns" type="button">Edit Patterns</button>
   <button id="bOnlineTop" aria-label="Online games">Online</button>
   <button id="bResetTop" aria-label="Reset battle">Reset</button>
   <button id="bMenu" hidden aria-label="Menu">Menu</button>
@@ -385,6 +398,7 @@ body.land #bZoomOut { right: calc(min(430px, 46vw) + 8px); }
     <button id="tab-feed">Radio</button>
   </div>
   <div id="strip"></div>
+  <div id="liveEd"></div>
   <div id="pane">
     <div id="pOrders"></div>
     <div id="pFeed" hidden></div>
